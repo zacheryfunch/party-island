@@ -110,7 +110,7 @@ canvas{display:block;touch-action:none}
   <div class="small" id="rwait">The host will take everyone back</div></div>
 </section>
 
-<div id="credits"><button id="ver"></button><span class="cr">· made b<a id="dbgY" href="#debug">y</a> Zachery Funch and Claude</span></div>
+<div id="credits"><button id="ver"></button><span class="cr">· made by Zacher<a id="dbgY" href="#debug">y</a> Funch and Claude</span></div>
 <button id="menuBtn">⚙️</button>
 <div id="dbg"></div>
 <div id="debug" class="ovl"><div class="card" style="max-height:88vh;overflow:auto"><h2 style="color:#17324d;text-shadow:none;margin-top:0">🛠️ Debug</h2>
@@ -615,7 +615,7 @@ $('#howTxt').innerHTML=`
 <h3>🤖 Computer players</h3><p>The host can add robots in the lobby. Tap ✏️ to change a robot's name, icon and how hard it is.</p>
 <h3>⚙️ Menu</h3><p>Turn the sound on or off, read these rules, or go back to the lobby.</p>`;
 
-// ---------- 🛠️ debug mode (hidden link: the "y" in "made by") ----------
+// ---------- 🛠️ debug mode (hidden link: the "y" in "Zachery") ----------
 const FLAGINFO=[['peek','👀 See other players’ boards in Bead Sort'],['fast','⏩ Fast mini games (8 seconds)'],['info','📶 Show live info line (top left)']];
 function renderFlags(){$('#dFlags').innerHTML=FLAGINFO.map(([k,n])=>`<button class="opt tog${FLAGS[k]?' sel':''}" data-flag="${k}">${n}<b>${FLAGS[k]?'✅':'⬜'}</b></button>`).join('');
   const host=isHost&&net;['#dBots','#dEnd','#dJump'].forEach(b=>$(b).disabled=!host);
