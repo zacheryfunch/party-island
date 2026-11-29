@@ -27,7 +27,8 @@ A party game for phones. Everyone on the **same Wi‑Fi**, each on their own pho
 4. ✅ **The map is built** (stage 3): 30 spaces snaking up the island to a 💎. Everyone rolls 🎲 at the same time (auto-roll after 25 s). 🚀 = +3, 🍌 = −2. Then Star Grab: 1st +3 steps, 2nd +2, 3rd +1 (ties share). First to the 💎 wins (ties go to the most stars), then a trophy screen and back to the lobby. Tested with two pretend phones for a whole party, no errors.
    Test tip: add `?local&fast` to the address for 6‑second mini games.
 5. The other mini games, one at a time: Bumper Island, Tug of War, Hot Potato, Paint the Floor, Keep It Up (team game).
-6. Polish: install to the home screen (PWA), nicer sounds.
+6. ✅ v1.3: QR code to join, green star counters, version number + log (bottom right; update the VERSIONS list in index.html with every change), "Make a room" moved into the name/animal box.
+7. Polish: install to the home screen (PWA), nicer sounds.
 - Later idea: phones side by side make one big playground.
 
 ## Zach's way of working

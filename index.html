@@ -37,6 +37,8 @@ canvas{display:block;touch-action:none}
 .place{font-size:34px}
 #dice{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:auto;padding:16px 34px;font-size:28px;display:none}
 #dice:active{transform:translateX(-50%) translateY(4px)}
+#ver{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));z-index:15;border:0;border-radius:10px;padding:4px 8px;font-size:12px;font-weight:700;color:#fff;background:#0004}
+.vi{border-bottom:2px dashed #c9e9ee;padding:8px 0}.vi b{font-size:18px}.vi ul{margin:4px 0 0;padding-left:20px}
 #note{position:absolute;left:12px;right:12px;bottom:110px;text-align:center;font-size:22px;font-weight:800;color:#fff;text-shadow:0 2px 0 #0008;pointer-events:none}
 </style>
 </head>
@@ -50,10 +52,10 @@ canvas{display:block;touch-action:none}
     <input id="name" maxlength="10" placeholder="Name" autocomplete="off">
     <label style="margin-top:12px">Pick your animal</label>
     <div class="pets" id="pets"></div>
+    <button class="btn" id="make" style="margin-top:16px">🎉 Make a room</button>
   </div>
   <div class="card">
-    <button class="btn" id="make">🎉 Make a room</button>
-    <label style="margin-top:14px">…or join a friend</label>
+    <label>…or join a friend</label>
     <div class="row">
       <input id="code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;text-align:center;letter-spacing:6px">
       <button class="btn blue" id="join" style="width:auto;margin:0;padding:10px 18px">Join</button>
@@ -66,7 +68,9 @@ canvas{display:block;touch-action:none}
 <section id="lobby" class="scr">
   <h2>Room code</h2>
   <div class="card"><div class="code" id="lcode">----</div>
-    <div class="small">Friends on the same Wi‑Fi type this code to join</div></div>
+    <div class="small">Friends on the same Wi‑Fi type this code…</div>
+    <canvas id="qr" style="display:block;margin:10px auto 4px;width:180px;height:180px;image-rendering:pixelated"></canvas>
+    <div class="small">…or scan this with the phone camera 📷</div></div>
   <div class="card"><div id="plist"></div></div>
   <div class="card">
     <button class="btn" id="start">🏝️ Start the party!</button>
@@ -94,9 +98,21 @@ canvas{display:block;touch-action:none}
   <div class="small" id="rwait">The host will take everyone back</div></div>
 </section>
 
+<button id="ver"></button>
+<div id="vlog" class="scr" style="z-index:20;background:#0009"><div class="card" style="max-height:80vh;overflow:auto">
+  <h2 style="color:#17324d;text-shadow:none;margin-top:0">📜 Version log</h2><div id="vlist"></div>
+  <button class="btn grey" id="vclose">Close</button></div></div>
 <script src="net.js"></script>
+<script src="qr.js"></script>
 <script>
 'use strict';
+// ---------- version log (newest first) ----------
+const VERSIONS=[
+ ['1.3','29 Nov 2026','22:25',['QR code in the lobby: scan it with the phone camera to join','Star counters in Star Grab are now bright green (easier to read)','This version number and log (tap it any time)','Home screen: “Make a room” now sits in the same box as your name and animal']],
+ ['1.2','29 Nov 2026','22:23',['The island map: 30 spaces up to the 💎 treasure','Everyone rolls the dice at once; 🚀 rocket +3, 🍌 banana −2','Star Grab between rounds: 1st +3 steps, 2nd +2, 3rd +1','Trophy screen for the winner']],
+ ['1.1','29 Nov 2026','22:19',['Phones now look for a room for 30 seconds (was 15)','Game put online on GitHub Pages']],
+ ['1.0','29 Nov 2026','22:15',['First version: make or join a room with a 4‑letter code','Pick a name and an animal','Star Grab: catch falling stars live with up to 4 phones','Results with medals']]
+];
 // ---------- basics ----------
 const $=s=>document.querySelector(s);
 const APP='zacheryfunch-party-island';
@@ -105,15 +121,18 @@ const COLORS=['#ff5a5f','#3fa7ff','#ffc93c','#7bd148'];
 const MAX=4;
 const LOCAL=location.search.includes('local'); // test mode: tabs in one browser talk directly
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function vlog(open){$('#vlog').classList.toggle('on',open)}
 function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id))}
 
 let me={name:store.get('pi-name')||'',pet:store.get('pi-pet')||PETS[0]};
 $('#name').value=me.name;
+$('#ver').textContent='v'+VERSIONS[0][0];$('#ver').onclick=()=>{beep(600,.06);vlog(true)};$('#vclose').onclick=()=>vlog(false);$('#vlog').onclick=e=>{if(e.target.id==='vlog')vlog(false)};
+$('#vlist').innerHTML=VERSIONS.map(([v,d,t,l])=>`<div class="vi"><b>v${v}</b> <span class="small">${d} · ${t}</span><ul>${l.map(x=>'<li>'+x+'</li>').join('')}</ul></div>`).join('');
 PETS.forEach(p=>{const b=document.createElement('button');b.textContent=p;if(p===me.pet)b.className='sel';
   b.onclick=()=>{me.pet=p;store.set('pi-pet',p);document.querySelectorAll('.pets button').forEach(x=>x.classList.toggle('sel',x===b));beep(660,.08)};
   $('#pets').appendChild(b)});
 $('#name').oninput=()=>{me.name=$('#name').value.trim();store.set('pi-name',me.name)};
-const q=new URLSearchParams(location.search).get('room');if(q)$('#code').value=q.toUpperCase();
+const q=new URLSearchParams(location.search).get('room');if(q){$('#code').value=q.toUpperCase();$('#homeMsg').style.color='#2a9d8f';$('#homeMsg').textContent='Room '+q.toUpperCase()+' is ready! Type your name, pick an animal, then tap Join 👇'}
 
 // ---------- sound ----------
 let ac=null;
@@ -200,7 +219,7 @@ function sendLobby(){net.send({t:'lobby',players,phase})}
 
 function showLobby(){
   if(phase!=='lobby'&&phase!=='finding')return;
-  show('lobby');$('#lcode').textContent=roomCode;
+  show('lobby');$('#lcode').textContent=roomCode;drawQR();
   const list=Object.entries(players);
   $('#plist').innerHTML=phase==='finding'?'<div class="small">Looking for the room… 🔎</div>':
     list.map(([id,p])=>`<div class="pl"><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}${id===hostId?' 👑':''}${id===net.id?' <span class="small">(you)</span>':''}</div>`).join('');
@@ -282,7 +301,7 @@ function draw(){
   // score bar
   c.fillStyle='#0006';round(c,2,2,W-4,10,4);c.fill();
   const ps=snap.p;const wEach=(W-24)/Math.max(1,ps.length);c.font='bold 5px sans-serif';
-  ps.forEach(([id,,,sc],i)=>{const pl=players[id];if(!pl)return;c.fillStyle=pl.color;c.fillText(pl.pet+' '+sc,6+wEach*i+wEach/2,7.5)});
+  ps.forEach(([id,,,sc],i)=>{const pl=players[id];if(!pl)return;c.fillStyle='#6dff7a';c.fillText(pl.pet+' '+sc,6+wEach*i+wEach/2,7.5)});
   c.fillStyle='#fff';c.fillText('⏱'+Math.max(0,snap.time),W-9,7.5);
   // countdown
   const m=$('#msg');if(snap.cd>0){m.textContent=snap.cd;if(snap.cd!==lastCd){beep(440,.15);lastCd=snap.cd}}
@@ -362,6 +381,11 @@ function drawBoard(c){
 function showChamp(id){phase='champ';clearTimeout(bTimer);cancelAnimationFrame(raf);const p=players[id]||{pet:'🏆',name:'?'};
   $('#cbig').textContent=p.pet;$('#cname').textContent=p.name;$('#replay').style.display=isHost?'block':'none';$('#cwait').style.display=isHost?'none':'block';
   show('champ');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle'),i*180))}
+
+// ---------- QR code for joining ----------
+function drawQR(){const cv=$('#qr');if(!window.QR||cv.dataset.code===roomCode)return;cv.dataset.code=roomCode;
+  try{const url=location.origin+location.pathname+'?room='+roomCode+(LOCAL?'&local':'');
+    QR(url).toCanvas(cv,{on:[23,50,77,255],off:[255,255,255,255],padX:2,padY:2})}catch(e){cv.style.display='none'}}
 
 // ---------- results ----------
 function showResults(pl){
