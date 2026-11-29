@@ -23,8 +23,9 @@ A party game for phones. Everyone on the **same Wi‑Fi**, each on their own pho
 ## Next steps
 1. ✅ GitHub Pages is on: https://zacheryfunch.github.io/party-island/
 2. ✅ Real connection tested with two browser tabs: they found each other in about 10 seconds, a live game ran, and the "host left" message works. The room search now waits 30 seconds (it was 15).
-3. Zach tests on two real phones on the same Wi‑Fi.
-4. Build the **map** that links the rounds (stage 3).
+3. Zach tests on two real phones on the same Wi‑Fi (not done yet).
+4. ✅ **The map is built** (stage 3): 30 spaces snaking up the island to a 💎. Everyone rolls 🎲 at the same time (auto-roll after 25 s). 🚀 = +3, 🍌 = −2. Then Star Grab: 1st +3 steps, 2nd +2, 3rd +1 (ties share). First to the 💎 wins (ties go to the most stars), then a trophy screen and back to the lobby. Tested with two pretend phones for a whole party, no errors.
+   Test tip: add `?local&fast` to the address for 6‑second mini games.
 5. The other mini games, one at a time: Bumper Island, Tug of War, Hot Potato, Paint the Floor, Keep It Up (team game).
 6. Polish: install to the home screen (PWA), nicer sounds.
 - Later idea: phones side by side make one big playground.

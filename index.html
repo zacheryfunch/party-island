@@ -35,6 +35,9 @@ input:focus{border-color:#1fb5c9}
 canvas{display:block;touch-action:none}
 #msg{position:absolute;left:0;right:0;top:40%;text-align:center;font-size:72px;font-weight:900;color:#fff;text-shadow:0 4px 0 #0008;pointer-events:none}
 .place{font-size:34px}
+#dice{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:auto;padding:16px 34px;font-size:28px;display:none}
+#dice:active{transform:translateX(-50%) translateY(4px)}
+#note{position:absolute;left:12px;right:12px;bottom:110px;text-align:center;font-size:22px;font-weight:800;color:#fff;text-shadow:0 2px 0 #0008;pointer-events:none}
 </style>
 </head>
 <body>
@@ -66,20 +69,28 @@ canvas{display:block;touch-action:none}
     <div class="small">Friends on the same Wi‑Fi type this code to join</div></div>
   <div class="card"><div id="plist"></div></div>
   <div class="card">
-    <button class="btn" id="start">⭐ Start Star Grab!</button>
+    <button class="btn" id="start">🏝️ Start the party!</button>
     <div class="small" id="wait">Waiting for the host to start…</div>
     <button class="btn grey" id="leave">Leave</button>
   </div>
 </section>
 
 <!-- GAME -->
-<section id="game" class="scr"><canvas id="cv"></canvas><div id="msg"></div></section>
+<section id="game" class="scr"><canvas id="cv"></canvas><div id="msg"></div>
+  <div id="note"></div><button class="btn" id="dice">🎲 Roll!</button></section>
+
+<!-- CHAMPION -->
+<section id="champ" class="scr">
+  <h1>💎 Treasure found!</h1>
+  <div class="card" style="text-align:center"><div id="cbig" style="font-size:90px"></div><div id="cname" style="font-size:30px;font-weight:900"></div><div class="small">wins the party! 🎉</div></div>
+  <div class="card"><button class="btn" id="replay">Back to lobby</button><div class="small" id="cwait">The host will take everyone back</div></div>
+</section>
 
 <!-- RESULTS -->
 <section id="results" class="scr">
   <h1>🏆 Results</h1>
   <div class="card" id="rlist"></div>
-  <div class="card"><button class="btn" id="again">Back to lobby</button>
+  <div class="card"><button class="btn" id="again">🗺️ Back to the map</button>
   <div class="small" id="rwait">The host will take everyone back</div></div>
 </section>
 
@@ -139,8 +150,10 @@ $('#make').onclick=()=>{if(!checkName())return;beep(520,.1);openRoom(newCode(),t
 $('#join').onclick=()=>{if(!checkName())return;const c=$('#code').value.trim().toUpperCase();
   if(c.length!==4){$('#homeMsg').textContent='The code has 4 letters';return}beep(520,.1);openRoom(c,false)};
 $('#leave').onclick=()=>goHome('');
-$('#start').onclick=()=>{if(isHost)hostStart()};
-$('#again').onclick=()=>{if(isHost){phase='lobby';sendLobby();showLobby()}};
+$('#start').onclick=()=>{if(isHost)hostParty()};
+$('#again').onclick=()=>{if(isHost)hostAfterGame()};
+$('#replay').onclick=()=>{if(isHost){B=null;phase='lobby';sendLobby();showLobby()}};
+$('#dice').onclick=()=>{$('#dice').style.display='none';beep(300,.08,'square');if(isHost)hostRoll(net.id);else net.send({t:'roll'},hostId)};
 
 function openRoom(code,host){
   roomCode=code;isHost=host;hostId=null;players={};
@@ -149,11 +162,13 @@ function openRoom(code,host){
   else{phase='finding';clearTimeout(findTimer);findTimer=setTimeout(()=>{if(!hostId)goHome('Could not find room '+code+'. Check the code and the Wi‑Fi.')},30000)}
   showLobby();
 }
-function goHome(msg){if(net)net.leave();net=null;stopLoop();phase='home';$('#homeMsg').textContent=msg||'';show('home')}
+function goHome(msg){if(net)net.leave();net=null;stopLoop();B=null;clearTimeout(bTimer);phase='home';$('#homeMsg').textContent=msg||'';show('home')}
 
 function onJoin(peer){if(isHost)net.send({t:'host'},peer)}
 function onLeave(peer){
-  if(isHost){if(players[peer]){delete players[peer];if(G)delete G.p[peer];sendLobby();showLobby()}}
+  if(isHost){if(players[peer]){delete players[peer];if(G)delete G.p[peer];
+    if(B){delete B.pos[peer];delete B.rolls[peer];sendBoard();checkAllRolled()}
+    sendLobby();showLobby()}}
   else if(peer===hostId)goHome('The host left the room.');
 }
 function freeColor(){const used=Object.values(players).map(p=>p.color);return COLORS.find(c=>!used.includes(c))}
@@ -163,18 +178,23 @@ function onMsg(m,from){
       if(!players[from]){if(Object.keys(players).length>=MAX){net.send({t:'full'},from);return}
         players[from]={name:String(m.name).slice(0,10),pet:m.pet,color:freeColor(),score:0};beep(700,.12)}
       if(G){addToGame(from)}
+      if(B&&B.pos[from]==null){B.pos[from]=0}
       sendLobby();showLobby();
+      if(B&&phase==='board')sendBoard();
     } else if(m.t==='in'&&G&&G.p[from]){G.p[from].tx=+m.x;G.p[from].ty=+m.y}
+    else if(m.t==='roll')hostRoll(from);
     return;
   }
   // guest: only listen to the host
   if(m.t==='host'){if(!hostId){hostId=from;clearTimeout(findTimer);net.send({t:'hi',name:me.name,pet:me.pet},from)}return}
   if(from!==hostId)return;
   if(m.t==='full')goHome('That room is full (4 players max).');
-  else if(m.t==='lobby'){players=m.players;if(m.phase==='game'&&phase!=='game')startView();else if(m.phase==='lobby'){phase='lobby';showLobby()}}
+  else if(m.t==='lobby'){players=m.players;if(m.phase==='game'&&phase!=='game')startView();else if(m.phase==='lobby'){B=null;phase='lobby';showLobby()}}
   else if(m.t==='start'){players=m.players;startView()}
   else if(m.t==='s'){snap=m}
   else if(m.t==='end'){showResults(m.players)}
+  else if(m.t==='board'){players=m.players;B=m.b;if(phase!=='board')boardView();updateBoardUI()}
+  else if(m.t==='champ'){players=m.players;showChamp(m.id)}
 }
 function sendLobby(){net.send({t:'lobby',players,phase})}
 
@@ -191,7 +211,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 
 // ---------- STAR GRAB ----------
 // The host runs the game; everyone sends where their finger is, host sends back positions.
-const W=100,H=160,R=6,SPEED=70,LEN=30;
+const W=100,H=160,R=6,SPEED=70,LEN=location.search.includes("fast")?6:30;
 let G=null,snap=null,loopT=0,raf=0;
 function addToGame(id){const n=Object.keys(G.p).length;G.p[id]={x:20+(n%4)*20,y:H-25,tx:20+(n%4)*20,ty:H-25,s:0}}
 function hostStart(){
@@ -232,7 +252,7 @@ const cv=$('#cv'),cx=cv.getContext('2d');let scale=1,offX=0,offY=0,shown={},last
 function fit(){const w=innerWidth,h=innerHeight,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';
   scale=Math.min(w/W,h/H)*dpr;offX=(w*dpr-W*scale)/2;offY=(h*dpr-H*scale)/2}
 addEventListener('resize',fit);
-function startView(){phase='game';snap=null;shown={};myScore=0;lastCd=-1;show('game');fit();cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
+function startView(){phase='game';snap=null;$('#dice').style.display='none';$('#note').textContent='';shown={};myScore=0;lastCd=-1;show('game');fit();cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
 function finger(e){const dpr=devicePixelRatio||1;const x=(e.clientX*dpr-offX)/scale,y=(e.clientY*dpr-offY)/scale;
   // aim a little above the finger so the animal isn't hidden under it
   const tx=Math.max(0,Math.min(W,x)),ty=Math.max(0,Math.min(H,y-10));
@@ -241,9 +261,10 @@ function finger(e){const dpr=devicePixelRatio||1;const x=(e.clientX*dpr-offX)/sc
 cv.addEventListener('pointerdown',e=>{if(!ac)beep(1,.01);finger(e)});
 cv.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')finger(e)});
 function draw(){
-  raf=requestAnimationFrame(draw);if(phase!=='game')return;
+  raf=requestAnimationFrame(draw);if(phase!=='game'&&phase!=='board')return;
   const c=cx;c.setTransform(1,0,0,1,0,0);c.fillStyle='#1d7f74';c.fillRect(0,0,cv.width,cv.height);
   c.setTransform(scale,0,0,scale,offX,offY);
+  if(phase==='board'){drawBoard(c);return}
   // island
   c.fillStyle='#f3d98b';round(c,0,0,W,H,10);c.fill();c.fillStyle='#8fd16a';round(c,4,4,W-8,H-8,8);c.fill();
   c.fillStyle='#7cc45a';for(let i=0;i<14;i++){c.beginPath();c.arc((i*37)%W,(i*53)%H,6,0,7);c.fill()}
@@ -269,11 +290,84 @@ function draw(){
 }
 function round(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 
+// ---------- THE MAP ----------
+// 31 spaces (0 = start, 30 = treasure) snaking up the island.
+const END=30,SP=[];
+for(let i=0;i<=END;i++){const r=Math.floor(i/6),c=i%6,col=r%2?5-c:c;
+  SP.push(i===END?{x:W/2,y:23,k:'end'}:{x:13+col*14.8,y:H-16-r*24.5,k:i===0?'start':i%7===3?'rocket':i%7===5?'banana':''})}
+const ICON={start:'🏁',end:'💎',rocket:'🚀',banana:'🍌'};
+let B=null,bTimer=0,bShown={},hopT=0;
+// B: {pos:{id:n}, rolls:{id:1-6}, stage:'roll'|'move'|'bonus'|'game', round, note}
+function sendBoard(){net.send({t:'board',b:B,players})}
+function hostParty(){
+  for(const id in players)players[id].score=0;
+  B={pos:{},rolls:{},stage:'roll',round:1,note:'Everyone roll the dice!'};
+  for(const id in players)B.pos[id]=0;
+  phase='board';sendBoard();boardView();updateBoardUI();armAutoRoll();
+}
+function armAutoRoll(){clearTimeout(bTimer);bTimer=setTimeout(()=>{if(!B||B.stage!=='roll')return;for(const id in B.pos)if(!B.rolls[id])B.rolls[id]=1+(Math.random()*6|0);sendBoard();updateBoardUI();checkAllRolled()},25000)}
+function hostRoll(id){if(!B||B.stage!=='roll'||B.rolls[id]||B.pos[id]==null)return;
+  B.rolls[id]=1+(Math.random()*6|0);B.note=players[id].pet+' rolled '+B.rolls[id]+'!';sendBoard();updateBoardUI();checkAllRolled()}
+function checkAllRolled(){if(!B||B.stage!=='roll')return;const ids=Object.keys(B.pos);if(!ids.length||ids.some(id=>!B.rolls[id]))return;
+  clearTimeout(bTimer);B.stage='move';B.note='Hop hop hop!';
+  setTimeout(()=>{if(!B)return;for(const id in B.pos)B.pos[id]=Math.min(END,B.pos[id]+(B.rolls[id]||0));sendBoard();updateBoardUI();
+    bTimer=setTimeout(hostSpecials,2600)},1200);sendBoard();updateBoardUI()}
+function hostSpecials(){if(!B)return;const notes=[];
+  for(const id in B.pos){const k=SP[B.pos[id]].k,pet=players[id].pet;
+    if(k==='rocket'){B.pos[id]=Math.min(END,B.pos[id]+3);notes.push(pet+' 🚀 +3')}
+    else if(k==='banana'){B.pos[id]=Math.max(0,B.pos[id]-2);notes.push(pet+' 🍌 −2')}}
+  B.note=notes.join('  ');sendBoard();updateBoardUI();
+  bTimer=setTimeout(()=>{if(winnerCheck())return;B.stage='game';B.note='Mini game time! ⭐';sendBoard();updateBoardUI();
+    bTimer=setTimeout(()=>{if(B)hostStart()},2200)},notes.length?2200:900)}
+function winnerCheck(){let best=null;for(const id in B.pos)if(B.pos[id]>=END&&(!best||players[id].score>players[best].score))best=id;
+  if(!best)return false;clearTimeout(bTimer);setTimeout(()=>{if(!B)return;net.send({t:'champ',id:best,players});showChamp(best)},1800);return true}
+// After a mini game: medals give bonus steps (1st +3, 2nd +2, 3rd +1, ties share).
+function bonuses(pl){const list=Object.entries(pl).sort((a,b)=>b[1].score-a[1].score),out={};let place=0;
+  list.forEach(([id,p],i)=>{if(i&&p.score<list[i-1][1].score)place=i;out[id]=p.score>0?[3,2,1,0][place]||0:0});return out}
+function hostAfterGame(){
+  if(!B){phase='lobby';sendLobby();showLobby();return}
+  const bo=bonuses(players);B.rolls={};B.stage='bonus';B.round++;
+  for(const id in B.pos)B.pos[id]=Math.min(END,B.pos[id]+(bo[id]||0));
+  B.note='Bonus steps for the winners!';phase='board';sendBoard();boardView();updateBoardUI();
+  bTimer=setTimeout(()=>{if(winnerCheck())return;B.stage='roll';B.note='Round '+B.round+' — roll the dice!';sendBoard();updateBoardUI();armAutoRoll()},2600)}
+
+function boardView(){phase='board';$('#msg').textContent='';show('game');fit();cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
+function updateBoardUI(){if(!B)return;const mine=B.pos[net.id]!=null;
+  $('#dice').style.display=(phase==='board'&&B.stage==='roll'&&mine&&!B.rolls[net.id])?'block':'none';$('#note').textContent=B.note||''}
+function drawBoard(c){
+  // sea + island
+  c.fillStyle='#f3d98b';round(c,0,0,W,H,12);c.fill();c.fillStyle='#8fd16a';round(c,3,3,W-6,H-6,10);c.fill();
+  // palm trees
+  c.textAlign='center';c.textBaseline='middle';c.font='9px sans-serif';[[6,30],[94,52],[6,100],[94,128]].forEach(([x,y])=>c.fillText('🌴',x,y));
+  // path
+  c.strokeStyle='#e9c46a';c.lineWidth=5;c.lineJoin='round';c.beginPath();SP.forEach((s,i)=>i?c.lineTo(s.x,s.y):c.moveTo(s.x,s.y));c.stroke();
+  SP.forEach((s,i)=>{c.fillStyle=s.k==='rocket'?'#7cc6ff':s.k==='banana'?'#ffe066':s.k==='end'?'#c77dff':'#fff7e0';
+    c.beginPath();c.arc(s.x,s.y,s.k==='end'?7:4.6,0,7);c.fill();c.strokeStyle='#0002';c.lineWidth=.6;c.stroke();
+    if(ICON[s.k]){c.font=(s.k==='end'?9:5)+'px sans-serif';c.fillText(ICON[s.k],s.x,s.y+.3)}
+    else{c.fillStyle='#0005';c.font='bold 3px sans-serif';c.fillText(i,s.x,s.y+.2)}});
+  if(!B)return;
+  // tokens hop one space at a time toward their real spot
+  const now=performance.now(),hop=now-hopT>220;if(hop)hopT=now;
+  const ids=Object.keys(B.pos);
+  ids.forEach((id,n)=>{const pl=players[id];if(!pl)return;let o=bShown[id];if(o==null)o=bShown[id]=B.pos[id];
+    if(hop&&o!==B.pos[id]){o+=o<B.pos[id]?1:-1;bShown[id]=o;if(id===net.id)beep(500+o*15,.06,'triangle')}
+    const s=SP[o],ox=(n%2?3:-3)*(ids.length>1),oy=(n>1?3:-3)*(ids.length>2),lift=o!==B.pos[id]?Math.abs(Math.sin(now/70))*3:0;
+    if(id===net.id){c.fillStyle='#fff';c.beginPath();c.arc(s.x+ox,s.y+oy-2-lift,5.4,0,7);c.fill()}
+    c.fillStyle=pl.color;c.beginPath();c.arc(s.x+ox,s.y+oy-2-lift,4.4,0,7);c.fill();c.font='5.5px sans-serif';c.fillText(pl.pet,s.x+ox,s.y+oy-1.7-lift)});
+  // top bar: round + dice
+  c.fillStyle='#0006';round(c,2,2,W-4,10,4);c.fill();c.font='bold 4.6px sans-serif';c.fillStyle='#fff';c.textAlign='left';c.fillText('Round '+B.round,5,7.5);
+  c.textAlign='center';const wEach=(W-30)/Math.max(1,ids.length);
+  ids.forEach((id,i)=>{const pl=players[id];if(!pl)return;c.fillStyle=pl.color;c.fillText(pl.pet+(B.rolls[id]?' 🎲'+B.rolls[id]:' …'),30+wEach*i+wEach/2,7.5)});
+}
+function showChamp(id){phase='champ';clearTimeout(bTimer);cancelAnimationFrame(raf);const p=players[id]||{pet:'🏆',name:'?'};
+  $('#cbig').textContent=p.pet;$('#cname').textContent=p.name;$('#replay').style.display=isHost?'block':'none';$('#cwait').style.display=isHost?'none':'block';
+  show('champ');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle'),i*180))}
+
 // ---------- results ----------
 function showResults(pl){
   phase='results';players=pl;cancelAnimationFrame(raf);$('#msg').textContent='';
-  const list=Object.entries(pl).sort((a,b)=>b[1].score-a[1].score),medal=['🥇','🥈','🥉','🎈'];
-  $('#rlist').innerHTML=list.map(([id,p],i)=>`<div class="pl"><span class="place">${medal[i]}</span><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}<span style="margin-left:auto">⭐ ${p.score}</span></div>`).join('');
+  const list=Object.entries(pl).sort((a,b)=>b[1].score-a[1].score),medal=['🥇','🥈','🥉','🎈'],bo=bonuses(pl);
+  $('#rlist').innerHTML=list.map(([id,p],i)=>`<div class="pl"><span class="place">${medal[i]}</span><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}<span style="margin-left:auto;text-align:right">⭐ ${p.score}${bo[id]?`<br><span class="small" style="opacity:1;color:#2a9d8f">+${bo[id]} steps</span>`:''}</span></div>`).join('');
   $('#again').style.display=isHost?'block':'none';$('#rwait').style.display=isHost?'none':'block';
   show('results');beep(660,.15);setTimeout(()=>beep(880,.2),160);
 }
