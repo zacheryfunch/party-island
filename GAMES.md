@@ -11,6 +11,14 @@ Read this before building a mini game. It's written for the **mini games session
 
 **Please don't** change other parts of `index.html`, the version log or the existing game files. If you need something changed in `index.html`, say so in the pull request and the main session will do it.
 
+## ⚠️ For the 8 games already in `minigames.js` (pushed 29 Nov, 23:26)
+They aren't switched on yet, and the way games plug into the lobby has changed (v1.8). The game list, the results icon and How to play now come **straight from each game**, so `GAMES`, `UNIT` and the `howTxt` box no longer exist. To switch them on:
+1. On a branch (`game/eight-games`), give each game its own info, for example:
+   `MG.bump={name:'💥 Bumper Island',unit:'🏝️',how:'Every 2 seconds on the island = 1 point…',len:40, …}`
+   (`how` is plain text, with no `<h3>`.) Then delete the whole "plug them into the lobby" section at the bottom, and remove `typeof GAMES==='undefined'` from the check at the top.
+2. Either keep them in one file (fine, since they share helpers) and add `<script src="minigames.js"></script>` after the other game scripts at the bottom of `index.html`, or split them into `games/<name>.js` files.
+3. Test (see below) and open a pull request. New games are ticked automatically when they're switched on, as long as the host hasn't changed the list.
+
 ## The steps (git)
 1. Get the latest: `git checkout main && git pull`
 2. Make a branch for the game: `git checkout -b game/<name>` (for example `game/tug-of-war`)
@@ -75,6 +83,8 @@ The three existing games are good examples:
 - **Small:** no image or sound files. Use emoji, canvas drawing and `beep()`. Aim for under 8 KB per game.
 - **Keep snapshots small:** round numbers (`+x.toFixed(1)`), send only what's needed for drawing.
 - Don't use `alert()` / `confirm()` popups.
+- Snapshot keys must not reuse `t`, `g`, `len`, `seed`, `time`, `cd` or `sc` (the main game uses those).
+- Put shared helpers inside your file (or wrap the file in `(function(){ … })()`), so names don't clash with other games.
 
 ## Testing
 - Add `?local&fast` to the address and open it in **two tabs of the same browser**. The tabs talk to each other with no internet, and games last 8 seconds.
