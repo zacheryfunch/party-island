@@ -146,7 +146,7 @@ function openRoom(code,host){
   roomCode=code;isHost=host;hostId=null;players={};
   net=connect(code,{join:onJoin,leave:onLeave,msg:onMsg});
   if(host){hostId=net.id;players[net.id]={name:me.name,pet:me.pet,color:COLORS[0],score:0};phase='lobby'}
-  else{phase='finding';clearTimeout(findTimer);findTimer=setTimeout(()=>{if(!hostId)goHome('Could not find room '+code+'. Check the code and the Wi‑Fi.')},15000)}
+  else{phase='finding';clearTimeout(findTimer);findTimer=setTimeout(()=>{if(!hostId)goHome('Could not find room '+code+'. Check the code and the Wi‑Fi.')},30000)}
   showLobby();
 }
 function goHome(msg){if(net)net.leave();net=null;stopLoop();phase='home';$('#homeMsg').textContent=msg||'';show('home')}

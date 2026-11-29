@@ -21,9 +21,9 @@ A party game for phones. Everyone on the **same Wi‑Fi**, each on their own pho
 - **Tested automatically** with two pretend phones (local mode): joining, the lobby, a full game, results, back to the lobby. No errors.
 
 ## Next steps
-1. Commit and push (done in this pause), then **turn on GitHub Pages** (Settings → Pages → main branch, root folder).
-2. Test for real on two phones on the same Wi‑Fi: https://zacheryfunch.github.io/party-island/
-3. Small check: in the automated test, closing the host's tab didn't show the "host left" message. That's probably just how the test closed the page, but it needs checking on real phones.
+1. ✅ GitHub Pages is on: https://zacheryfunch.github.io/party-island/
+2. ✅ Real connection tested with two browser tabs: they found each other in about 10 seconds, a live game ran, and the "host left" message works. The room search now waits 30 seconds (it was 15).
+3. Zach tests on two real phones on the same Wi‑Fi.
 4. Build the **map** that links the rounds (stage 3).
 5. The other mini games, one at a time: Bumper Island, Tug of War, Hot Potato, Paint the Floor, Keep It Up (team game).
 6. Polish: install to the home screen (PWA), nicer sounds.
