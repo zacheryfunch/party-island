@@ -31,7 +31,8 @@ A party game for phones. Everyone on the **same Wi‑Fi**, each on their own pho
 7. ✅ v1.4: ⚙️ menu (how to play, sound, back to lobby / leave — tap twice), 🤖 computer players (host adds in lobby; chase stars at 60% speed and sometimes pick the wrong star; roll automatically), Map mode or Mini game mode, tick which mini games to play (only Star Grab ready; others say "coming soon"). Test script ideas: ?local&fast.
 8. ✅ v1.5: robot card (✏️ in lobby: name, icon, Easy/Medium/Hard — affects every game), 🏓 Pong (sides: bottom, top, left, right; top of court starts at y=13 under the score bar; misses give everyone else +1), 🟣 Bead Sort (same seeded puzzle on every phone, 4 colours with symbols ● ▲ ■ ★, 6 tubes; 1 point per full tube + 3/2/1 finishing bonus; robots finish a tube every ~17/11/6 s). Mini games live in the MG object in index.html (init/add/input/tick/snap/draw).
 9. ✅ v1.6: Bead Sort lifts the whole matching group when tapped (moving already moved the group; only the drawing lifted one bead). Credits "made by Zachery Funch and Claude" next to the version; the "y" in "Zachery" is a hidden link (#debug) to the 🛠️ Debug panel: flags saved per phone (peek = see other players’ Bead Sort boards, fast = 8 s games, info = live info line), host shortcuts (fill with robots, end mini game, jump to space 27), one-computer test link. Opening the site with #debug at the end also opens it.
-10. Polish: install to the home screen (PWA), nicer sounds.
+10. ✅ v1.7: debug switch "Keep debug mode on" (flag stay) shows a 🛠️ button top right on every screen that reopens the debug panel.
+11. Polish: install to the home screen (PWA), nicer sounds.
 - Later idea: phones side by side make one big playground.
 
 ## Zach's way of working

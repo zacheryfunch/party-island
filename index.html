@@ -40,6 +40,7 @@ canvas{display:block;touch-action:none}
 #credits{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));z-index:15;display:flex;align-items:center;gap:3px;border-radius:10px;padding:2px 8px 2px 2px;font-size:11px;color:#fff;background:#0004}
 #ver{border:0;background:none;padding:2px 4px;font-size:12px;font-weight:700;color:#fff}
 #dbgY{color:inherit;text-decoration:none;cursor:inherit;-webkit-touch-callout:none}
+#dbgBtn{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));z-index:31;width:40px;height:40px;border:0;border-radius:12px;font-size:22px;background:#fffc;box-shadow:0 2px 0 #0003;display:none}
 #dbg{position:fixed;left:4px;top:4px;z-index:30;font:10px/1.3 monospace;color:#fff;background:#000a;padding:3px 6px;border-radius:6px;pointer-events:none;display:none;white-space:pre}
 .tog{display:flex;justify-content:space-between;align-items:center;gap:8px}.tog b{font-size:20px}
 .vi{border-bottom:2px dashed #c9e9ee;padding:8px 0}.vi b{font-size:18px}.vi ul{margin:4px 0 0;padding-left:20px}
@@ -113,6 +114,7 @@ canvas{display:block;touch-action:none}
 <div id="credits"><button id="ver"></button><span class="cr">· made by Zacher<a id="dbgY" href="#debug">y</a> Funch and Claude</span></div>
 <button id="menuBtn">⚙️</button>
 <div id="dbg"></div>
+<button id="dbgBtn" aria-label="Debug">🛠️</button>
 <div id="debug" class="ovl"><div class="card" style="max-height:88vh;overflow:auto"><h2 style="color:#17324d;text-shadow:none;margin-top:0">🛠️ Debug</h2>
   <label>Experiments (this phone)</label><div id="dFlags"></div>
   <label style="margin-top:12px">Host shortcuts</label>
@@ -143,6 +145,7 @@ canvas{display:block;touch-action:none}
 'use strict';
 // ---------- version log (newest first) ----------
 const VERSIONS=[
+ ['1.7','29 Nov 2026','23:09',['Debug mode: “Keep debug mode on” switch','While it’s on, a 🛠️ button in the top right corner opens the debug menu on every screen']],
  ['1.6','29 Nov 2026','23:02',['Bead Sort: tapping a tube now lifts ALL the matching beads on top, so you see what you carry','Experiment: 👀 see other players’ boards in Bead Sort (switch it on in debug mode)','Credits next to the version number','Secret 🛠️ debug mode']],
  ['1.5','29 Nov 2026','22:45',['🤖 Robot card: change a computer player’s name, icon and how hard it is (😊 Easy, 🙂 Medium, 😈 Hard)','New mini game: 🏓 Pong — everyone guards a side','New mini game: 🟣 Bead Sort — same puzzle for everyone, colours + symbols','Robots play every game, better when harder']],
  ['1.4','29 Nov 2026','22:30',['⚙️ Menu button (bottom left) in games: how to play, sound on/off, back to lobby / leave room','🤖 Computer players: the host can add or remove them in the lobby','Choose 🗺️ Map mode or 🎮 Mini game mode','Pick which mini games to play (more coming soon)']],
@@ -616,12 +619,13 @@ $('#howTxt').innerHTML=`
 <h3>⚙️ Menu</h3><p>Turn the sound on or off, read these rules, or go back to the lobby.</p>`;
 
 // ---------- 🛠️ debug mode (hidden link: the "y" in "Zachery") ----------
-const FLAGINFO=[['peek','👀 See other players’ boards in Bead Sort'],['fast','⏩ Fast mini games (8 seconds)'],['info','📶 Show live info line (top left)']];
-function renderFlags(){$('#dFlags').innerHTML=FLAGINFO.map(([k,n])=>`<button class="opt tog${FLAGS[k]?' sel':''}" data-flag="${k}">${n}<b>${FLAGS[k]?'✅':'⬜'}</b></button>`).join('');
+const FLAGINFO=[['stay','🛠️ Keep debug mode on (button in the top right)'],['peek','👀 See other players’ boards in Bead Sort'],['fast','⏩ Fast mini games (8 seconds)'],['info','📶 Show live info line (top left)']];
+function dbgBtnShow(){$('#dbgBtn').style.display=FLAGS.stay?'block':'none'}
+function renderFlags(){dbgBtnShow();$('#dFlags').innerHTML=FLAGINFO.map(([k,n])=>`<button class="opt tog${FLAGS[k]?' sel':''}" data-flag="${k}">${n}<b>${FLAGS[k]?'✅':'⬜'}</b></button>`).join('');
   const host=isHost&&net;['#dBots','#dEnd','#dJump'].forEach(b=>$(b).disabled=!host);
   $('#dHint').textContent=host?'':'Host shortcuts work on the phone that made the room.'}
 function openDebug(){renderFlags();$('#debug').classList.add('on');beep(900,.05)}
-$('#dbgY').onclick=e=>{e.preventDefault();openDebug()};
+$('#dbgY').onclick=e=>{e.preventDefault();openDebug()};$('#dbgBtn').onclick=openDebug;dbgBtnShow();
 if(location.hash==='#debug')setTimeout(openDebug,300);
 $('#dFlags').onclick=e=>{const b=e.target.closest('button');if(!b)return;FLAGS[b.dataset.flag]=!FLAGS[b.dataset.flag];saveFlags();renderFlags()};
 $('#dClose').onclick=()=>$('#debug').classList.remove('on');$('#debug').onclick=e=>{if(e.target.id==='debug')$('#debug').classList.remove('on')};
