@@ -29,7 +29,8 @@ A party game for phones. Everyone on the **same Wi‑Fi**, each on their own pho
 5. The other mini games, one at a time: Bumper Island, Tug of War, Hot Potato, Paint the Floor, Keep It Up (team game).
 6. ✅ v1.3: QR code to join, green star counters, version number + log (bottom right; update the VERSIONS list in index.html with every change), "Make a room" moved into the name/animal box.
 7. ✅ v1.4: ⚙️ menu (how to play, sound, back to lobby / leave — tap twice), 🤖 computer players (host adds in lobby; chase stars at 60% speed and sometimes pick the wrong star; roll automatically), Map mode or Mini game mode, tick which mini games to play (only Star Grab ready; others say "coming soon"). Test script ideas: ?local&fast.
-8. Polish: install to the home screen (PWA), nicer sounds.
+8. ✅ v1.5: robot card (✏️ in lobby: name, icon, Easy/Medium/Hard — affects every game), 🏓 Pong (sides: bottom, top, left, right; top of court starts at y=13 under the score bar; misses give everyone else +1), 🟣 Bead Sort (same seeded puzzle on every phone, 4 colours with symbols ● ▲ ■ ★, 6 tubes; 1 point per full tube + 3/2/1 finishing bonus; robots finish a tube every ~17/11/6 s). Mini games live in the MG object in index.html (init/add/input/tick/snap/draw).
+9. Polish: install to the home screen (PWA), nicer sounds.
 - Later idea: phones side by side make one big playground.
 
 ## Zach's way of working

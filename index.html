@@ -108,6 +108,11 @@ canvas{display:block;touch-action:none}
 
 <button id="ver"></button>
 <button id="menuBtn">⚙️</button>
+<div id="botEd" class="ovl"><div class="card" style="max-height:88vh;overflow:auto"><h2 style="color:#17324d;text-shadow:none;margin-top:0">🤖 Computer player</h2>
+  <label>Name</label><input id="bName" maxlength="10" autocomplete="off">
+  <label style="margin-top:12px">Icon</label><div class="pets" id="bIcons"></div>
+  <label style="margin-top:12px">How hard?</label><div id="bLvl"></div>
+  <button class="btn" id="bDone">Done 👍</button><button class="btn grey" id="bDel">Remove this robot</button></div></div>
 <div id="menu" class="ovl"><div class="card"><h2 style="color:#17324d;text-shadow:none;margin-top:0">⚙️ Menu</h2>
   <button class="btn blue" id="mHow">📖 How to play</button>
   <button class="btn blue" id="mSound"></button>
@@ -124,6 +129,7 @@ canvas{display:block;touch-action:none}
 'use strict';
 // ---------- version log (newest first) ----------
 const VERSIONS=[
+ ['1.5','29 Nov 2026','22:45',['🤖 Robot card: change a computer player’s name, icon and how hard it is (😊 Easy, 🙂 Medium, 😈 Hard)','New mini game: 🏓 Pong — everyone guards a side','New mini game: 🟣 Bead Sort — same puzzle for everyone, colours + symbols','Robots play every game, better when harder']],
  ['1.4','29 Nov 2026','22:30',['⚙️ Menu button (bottom left) in games: how to play, sound on/off, back to lobby / leave room','🤖 Computer players: the host can add or remove them in the lobby','Choose 🗺️ Map mode or 🎮 Mini game mode','Pick which mini games to play (more coming soon)']],
  ['1.3','29 Nov 2026','22:25',['QR code in the lobby: scan it with the phone camera to join','Star counters in Star Grab are now bright green (easier to read)','This version number and log (tap it any time)','Home screen: “Make a room” now sits in the same box as your name and animal']],
  ['1.2','29 Nov 2026','22:23',['The island map: 30 spaces up to the 💎 treasure','Everyone rolls the dice at once; 🚀 rocket +3, 🍌 banana −2','Star Grab between rounds: 1st +3 steps, 2nd +2, 3rd +1','Trophy screen for the winner']],
@@ -137,8 +143,8 @@ const PETS=['🐸','🐵','🐱','🐶','🐰','🦊','🐼','🐧','🐯','🐨
 const COLORS=['#ff5a5f','#3fa7ff','#ffc93c','#7bd148'];
 const MAX=4;
 // mini games: [id, name, ready?]
-const GAMES=[['stars','⭐ Star Grab',1],['bump','💥 Bumper Island',0],['tug','🪢 Tug of War',0],['potato','💣 Hot Potato',0],['paint','🎨 Paint the Floor',0],['keepup','🎈 Keep It Up',0]];
-let S={mode:'map',games:['stars']},gi=0,botN=0,soundOn=null;
+const GAMES=[['stars','⭐ Star Grab',1],['pong','🏓 Pong',1],['beads','🟣 Bead Sort',1],['bump','💥 Bumper Island',0],['tug','🪢 Tug of War',0],['potato','💣 Hot Potato',0],['paint','🎨 Paint the Floor',0],['keepup','🎈 Keep It Up',0]];
+let S={mode:'map',games:['stars','pong','beads']},gi=0,botN=0,soundOn=null;
 const LOCAL=location.search.includes('local'); // test mode: tabs in one browser talk directly
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 function vlog(open){$('#vlog').classList.toggle('on',open)}
@@ -221,7 +227,8 @@ function onMsg(m,from){
       if(B&&B.pos[from]==null){B.pos[from]=0}
       sendLobby();showLobby();
       if(B&&phase==='board')sendBoard();
-    } else if(m.t==='in'&&G&&G.p[from]){G.p[from].tx=+m.x;G.p[from].ty=+m.y}
+    } else if(m.t==='in'&&G&&G.p[from]){MG[G.game].input(G,from,+m.x,+m.y)}
+    else if(m.t==='bp'&&G&&G.game==='beads'){MG.beads.progress(G,from,+m.d,!!m.f)}
     else if(m.t==='roll')hostRoll(from);
     return;
   }
@@ -232,7 +239,7 @@ function onMsg(m,from){
   else if(m.t==='lobby'){players=m.players;if(m.S)S=m.S;if(m.phase==='game'&&phase!=='game')startView();else if(m.phase==='lobby'){B=null;phase='lobby';showLobby()}}
   else if(m.t==='start'){players=m.players;if(m.S)S=m.S;startView()}
   else if(m.t==='s'){snap=m}
-  else if(m.t==='end'){if(m.S)S=m.S;showResults(m.players)}
+  else if(m.t==='end'){if(m.S)S=m.S;showResults(m.players,m.g)}
   else if(m.t==='board'){players=m.players;B=m.b;if(phase!=='board')boardView();updateBoardUI()}
   else if(m.t==='champ'){players=m.players;showChamp(m.id)}
 }
@@ -243,7 +250,7 @@ function showLobby(){
   show('lobby');$('#lcode').textContent=roomCode;drawQR();
   const list=Object.entries(players);
   $('#plist').innerHTML=phase==='finding'?'<div class="small">Looking for the room… 🔎</div>':
-    list.map(([id,p])=>`<div class="pl"><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}${id===hostId?' 👑':''}${id===net.id?' <span class="small">(you)</span>':''}${p.bot&&isHost?`<button class="x" data-bot="${id}">✖</button>`:''}</div>`).join('');
+    list.map(([id,p])=>`<div class="pl"><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}${id===hostId?' 👑':''}${id===net.id?' <span class="small">(you)</span>':''}${p.bot?` <span class="small">${LVL[p.lvl||0][0]} ${LVL[p.lvl||0][1]}</span>`:''}${p.bot&&isHost?`<button class="x" data-edit="${id}" style="background:#d6ecff;color:#1f6fb8">✏️</button><button class="x" data-bot="${id}" style="margin-left:6px">✖</button>`:''}</div>`).join('');
   $('#addBot').style.display=isHost&&phase==='lobby'&&list.length<MAX?'block':'none';
   renderSettings();
   $('#start').style.display=isHost?'block':'none';
@@ -251,89 +258,195 @@ function showLobby(){
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')}
 
-// ---------- STAR GRAB ----------
-// The host runs the game; everyone sends where their finger is, host sends back positions.
-const W=100,H=160,R=6,SPEED=70,LEN=location.search.includes("fast")?6:30;
+// ---------- MINI GAMES ----------
+// The host runs every game. Phones send their finger (or bead progress); the host sends back what to draw.
+const W=100,H=160,R=6,SPEED=70,FAST=location.search.includes('fast');
+const LVL=[['😊','Easy'],['🙂','Medium'],['😈','Hard']];
+const UNIT={stars:'⭐',pong:'🏓',beads:'🧪'};
 let G=null,snap=null,loopT=0,raf=0;
-function addToGame(id){const n=Object.keys(G.p).length;G.p[id]={x:20+(n%4)*20,y:H-25,tx:20+(n%4)*20,ty:H-25,s:0}}
-function hostStart(){
+function lvl(id){const p=players[id];return p&&p.bot?(p.lvl==null?0:p.lvl):-1} // -1 = a person
+const MG={};
+function addToGame(id){if(G&&!G.p[id]){G.p[id]={s:0};MG[G.game].add(G,id)}}
+function hostStart(g){
+  if(!MG[g])g='stars';
   for(const id in players)players[id].score=0;
-  G={p:{},stars:[],next:0,sid:0,t:-3,last:performance.now()};
-  Object.keys(players).forEach(addToGame);
-  G.game='stars';phase='game';net.send({t:'start',players,S});startView();
+  G={game:g,p:{},t:-3,len:FAST?8:MG[g].len,last:performance.now(),seed:1+(Math.random()*1e9|0)};
+  MG[g].init(G);Object.keys(players).forEach(addToGame);
+  phase='game';net.send({t:'start',players,S});startView();
   loopT=setInterval(hostTick,33);
 }
 function stopLoop(){clearInterval(loopT);cancelAnimationFrame(raf);G=null}
 function hostTick(){
   const now=performance.now(),dt=Math.min(.1,(now-G.last)/1000);G.last=now;G.t+=dt;
-  if(G.t>0){
-    // computer players pick a star to chase (not always the best one)
-    for(const id in G.p){if(!players[id]||!players[id].bot)continue;const p=G.p[id];p.think=(p.think||0)-dt;
-      if(p.think<=0){p.think=.4+Math.random()*.5;const st=G.stars.filter(s=>s.y>0&&s.y<H-10);
-        if(st.length){st.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));const s=Math.random()<.4?st[Math.random()*st.length|0]:st[0];p.tx=s.x;p.ty=Math.min(H-R,s.y+s.v*.6)}
+  const mg=MG[G.game];if(G.t>0)mg.tick(G,dt);
+  for(const id in G.p)if(players[id])players[id].score=G.p[id].s;
+  const left=G.len-G.t,over=left<=0||(mg.over&&mg.over(G,dt));
+  snap=Object.assign({t:'s',g:G.game,len:G.len,seed:G.seed,time:Math.max(0,Math.ceil(left)),cd:G.t<0?Math.ceil(-G.t):0,
+    sc:Object.entries(G.p).map(([id,p])=>[id,p.s])},mg.snap(G));
+  G.tick=(G.tick||0)+1;if(G.tick%2===0||over)net.send(snap);
+  if(over){clearInterval(loopT);const g=G.game;G=null;phase='results';net.send({t:'end',players,S,g});showResults(players,g)}
+}
+
+// ----- ⭐ STAR GRAB -----
+MG.stars={len:30,
+  init(G){G.stars=[];G.next=0;G.sid=0},
+  add(G,id){const n=Object.keys(G.p).length-1,x=20+(n%4)*20;Object.assign(G.p[id],{x,y:H-25,tx:x,ty:H-25})},
+  input(G,id,x,y){const p=G.p[id];p.tx=x;p.ty=Math.max(0,y-10)}, // aim above the finger so it doesn't hide the animal
+  tick(G,dt){
+    for(const id in G.p){const L=lvl(id);if(L<0)continue;const p=G.p[id];p.think=(p.think||0)-dt;
+      if(p.think<=0){p.think=[.7,.45,.25][L]+Math.random()*.3;const st=G.stars.filter(s=>s.y>0&&s.y<H-10);
+        if(st.length){st.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));
+          const s=Math.random()<[.5,.3,.1][L]?st[Math.random()*st.length|0]:st[0];p.tx=s.x;p.ty=Math.min(H-R,s.y+s.v*.6)}
         else{p.tx=10+Math.random()*80;p.ty=H-40+Math.random()*30}}}
-    // move players toward their finger
-    for(const id in G.p){const p=G.p[id],dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy),st=SPEED*dt*(players[id]&&players[id].bot?.6:1);
+    for(const id in G.p){const L=lvl(id),p=G.p[id],dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy),st=SPEED*dt*(L<0?1:[.5,.7,.9][L]);
       if(d>st){p.x+=dx/d*st;p.y+=dy/d*st}else{p.x=p.tx;p.y=p.ty}}
-    // bump into each other
-    const ids=Object.keys(G.p);
+    const ids=Object.keys(G.p); // bump into each other
     for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){const a=G.p[ids[i]],b=G.p[ids[j]],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;
       if(d<R*2){const o=(R*2-d)/2,ux=dx/d,uy=dy/d;a.x-=ux*o*1.6;a.y-=uy*o*1.6;b.x+=ux*o*1.6;b.y+=uy*o*1.6}}
     for(const id in G.p){const p=G.p[id];p.x=Math.max(R,Math.min(W-R,p.x));p.y=Math.max(R+12,Math.min(H-R,p.y))}
-    // stars fall
     G.next-=dt;if(G.next<=0){G.next=.35+Math.random()*.35;const big=Math.random()<.12;
       G.stars.push({i:G.sid++,x:8+Math.random()*(W-16),y:-4,v:(big?28:16)+Math.random()*12,b:big?1:0})}
     G.stars=G.stars.filter(s=>{s.y+=s.v*dt;if(s.y>H+6)return false;
-      for(const id in G.p){const p=G.p[id];if(Math.hypot(p.x-s.x,p.y-s.y)<R+4){p.s+=s.b?3:1;players[id].score=p.s;return false}}return true});
-  }
-  const left=LEN-G.t;
-  snap={t:'s',time:Math.ceil(left),cd:G.t<0?Math.ceil(-G.t):0,
-    p:Object.entries(G.p).map(([id,p])=>[id,+p.x.toFixed(1),+p.y.toFixed(1),p.s]),
-    st:G.stars.map(s=>[s.i,+s.x.toFixed(1),+s.y.toFixed(1),s.b])};
-  G.tick=(G.tick||0)+1;if(G.tick%2===0||left<=0)net.send(snap);
-  if(left<=0){clearInterval(loopT);G=null;phase='results';net.send({t:'end',players,S});showResults(players)}
-}
+      for(const id in G.p){const p=G.p[id];if(Math.hypot(p.x-s.x,p.y-s.y)<R+4){p.s+=s.b?3:1;return false}}return true});
+  },
+  snap(G){return {p:Object.entries(G.p).map(([id,p])=>[id,+p.x.toFixed(1),+p.y.toFixed(1)]),st:G.stars.map(s=>[s.i,+s.x.toFixed(1),+s.y.toFixed(1),s.b])}},
+  draw(c,s){
+    c.fillStyle='#f3d98b';round(c,0,0,W,H,10);c.fill();c.fillStyle='#8fd16a';round(c,4,4,W-8,H-8,8);c.fill();
+    c.fillStyle='#7cc45a';for(let i=0;i<14;i++){c.beginPath();c.arc((i*37)%W,(i*53)%H,6,0,7);c.fill()}
+    for(const t of s.st){c.font=(t[3]?12:8)+'px sans-serif';c.fillText(t[3]?'🌟':'⭐',t[1],t[2])}
+    for(const [id,x,y] of s.p){const pl=players[id];if(!pl)continue;const o=smooth(id,x,y);
+      if(id===net.id){c.fillStyle='#fff';c.beginPath();c.arc(o.x,o.y,R+1.4,0,7);c.fill()}
+      c.fillStyle=pl.color;c.beginPath();c.arc(o.x,o.y,R,0,7);c.fill();c.font='8px sans-serif';c.fillText(pl.pet,o.x,o.y+.5);
+      c.font='bold 3.6px sans-serif';c.fillStyle='#17324d';c.fillText(pl.name,o.x,o.y+R+3.5)}
+  }};
+
+// ----- 🏓 PONG ----- each player guards one side: bottom, top, left, right
+const PL=26,BR=2.4,T=13,MY=(T+H)/2; // T = top of the court (below the score bar)
+MG.pong={len:40,
+  init(G){G.ball={x:W/2,y:MY,vx:0,vy:0};G.wait=1.2},
+  add(G,id){const used=Object.values(G.p).map(p=>p.side),side=[0,1,2,3].find(k=>!used.includes(k));
+    const p=G.p[id];p.side=side==null?-1:side;p.pos=p.tx=p.side<2?W/2:MY},
+  input(G,id,x,y){const p=G.p[id];p.tx=p.side<2?x:y},
+  owner(G,k){for(const id in G.p)if(G.p[id].side===k)return id;return null},
+  serve(G){const owned=Object.values(G.p).filter(p=>p.side>=0).map(p=>p.side),k=owned.length?owned[Math.random()*owned.length|0]:0,
+      a=(Math.random()-.5)*1,sp=50;
+    const dir=[[0,1],[0,-1],[-1,0],[1,0]][k];G.ball={x:W/2,y:MY,vx:dir[0]*sp*Math.cos(a)+(dir[1]?sp*Math.sin(a):0),vy:dir[1]*sp*Math.cos(a)+(dir[0]?sp*Math.sin(a):0)}},
+  tick(G,dt){const b=G.ball;
+    for(const id in G.p){const p=G.p[id];if(p.side<0)continue;const L=lvl(id);
+      if(L>=0){if(p.err==null||Math.random()<dt*1.5)p.err=(Math.random()-.5)*[30,14,4][L];p.tx=(p.side<2?b.x:b.y)+p.err}
+      const lo=p.side<2?PL/2:T+PL/2,hi=p.side<2?W-PL/2:H-PL/2,st=dt*(L<0?160:[45,70,100][L]),d=p.tx-p.pos;
+      p.pos+=Math.abs(d)<st?d:Math.sign(d)*st;p.pos=Math.max(lo,Math.min(hi,p.pos))}
+    if(G.wait>0){G.wait-=dt;if(G.wait<=0)this.serve(G);return}
+    b.x+=b.vx*dt;b.y+=b.vy*dt;
+    // side k: is the ball at that side's line, moving toward it?
+    const at=[b.y>=H-6-BR&&b.vy>0,b.y<=T+6+BR&&b.vy<0,b.x<=6+BR&&b.vx<0,b.x>=W-6-BR&&b.vx>0],
+      past=[b.y>H-6-BR+3,b.y<T+6+BR-3,b.x<6+BR-3,b.x>W-6-BR+3],out=[b.y>H+4,b.y<T-4,b.x<-4,b.x>W+4];
+    for(let k=0;k<4;k++){if(!at[k])continue;const own=this.owner(G,k);
+      if(own==null){if(k<2)b.vy=-b.vy;else b.vx=-b.vx;continue} // no player here: it's a wall
+      const p=G.p[own],along=k<2?b.x:b.y;
+      if(!past[k]&&Math.abs(along-p.pos)<PL/2+BR){const off=(along-p.pos)/(PL/2),sp=Math.min(130,Math.hypot(b.vx,b.vy)*1.07);
+        let nx=k<2?off*.8:(k===2?1:-1),ny=k<2?(k===0?-1:1):off*.8;
+        // never bounce perfectly straight, or the ball can get stuck going back and forth
+        const tilt=v=>Math.abs(v)<.35?(v<0||(!v&&Math.random()<.5)?-.35:.35):v;if(k<2)nx=tilt(nx);else ny=tilt(ny);const n=Math.hypot(nx,ny);b.vx=nx/n*sp;b.vy=ny/n*sp;G.hits=(G.hits||0)+1}
+      else if(out[k]){for(const id in G.p)if(id!==own)G.p[id].s++;G.missed=own;G.misses=(G.misses||0)+1;G.ball={x:W/2,y:MY,vx:0,vy:0};G.wait=1.2;return}}
+  },
+  snap(G){return {b:[+G.ball.x.toFixed(1),+G.ball.y.toFixed(1)],p:Object.entries(G.p).map(([id,p])=>[id,p.side,+p.pos.toFixed(1)]),h:G.hits||0,m:G.misses||0,mi:G.missed||''}},
+  draw(c,s){
+    c.fillStyle='#1b4965';round(c,0,T,W,H-T,6);c.fill();c.strokeStyle='#ffffff33';c.lineWidth=1;c.setLineDash([3,3]);
+    c.beginPath();c.moveTo(0,MY);c.lineTo(W,MY);c.stroke();c.setLineDash([]);
+    const owned={};for(const [id,side] of s.p)if(side>=0)owned[side]=id;
+    c.fillStyle='#bfd7ea';[[0,H-3,W,3],[0,T,W,3],[0,T,3,H-T],[W-3,T,3,H-T]].forEach((r,k)=>{if(owned[k]==null)c.fillRect(...r)});
+    for(const [id,side,pos] of s.p){const pl=players[id];if(!pl||side<0)continue;const o=smooth(id,pos,0),q=o.x;
+      const r=side===0?[q-PL/2,H-7.5,PL,3]:side===1?[q-PL/2,T+4.5,PL,3]:side===2?[4.5,q-PL/2,3,PL]:[W-7.5,q-PL/2,3,PL];
+      if(id===net.id){c.fillStyle='#fff';round(c,r[0]-1,r[1]-1,r[2]+2,r[3]+2,2);c.fill()}
+      c.fillStyle=pl.color;round(c,...r,1.5);c.fill();
+      const lx=side<2?q:side===2?12:W-12,ly=side===0?H-13:side===1?T+13:q;c.font='6px sans-serif';c.fillText(pl.pet,lx,ly);
+      if(id===net.id){c.font='bold 3.6px sans-serif';c.fillStyle='#fff';c.fillText('YOU',lx,ly+(side===1?6:-6))}}
+    if(s.h>hitsSeen){beep(700,.05,'square');hitsSeen=s.h}if(s.m>missSeen){missSeen=s.m;beep(s.mi===net.id?180:520,.2,s.mi===net.id?'sawtooth':'triangle')}
+    const b=smooth('ball',s.b[0],s.b[1],.6);c.fillStyle='#fff';c.beginPath();c.arc(b.x,b.y,BR,0,7);c.fill();
+  }};
+let hitsSeen=0,missSeen=0;
+
+// ----- 🟣 BEAD SORT ----- everyone gets the same puzzle (same seed) and solves it on their own phone
+const BC=['#ff5a5f','#3fa7ff','#ffc93c','#7bd148'],BSYM=['●','▲','■','★'],TUBES=6,CAP=4,TX=i=>10+i*16,TY=58,TH=CAP*11+4;
+let BZ=null;
+MG.beads={len:60,
+  init(G){G.order=0},
+  add(G,id){const p=G.p[id];p.done=0;p.fin=0;p.bonus=0;if(lvl(id)>=0)p.next=this.botTime(lvl(id))},
+  botTime(L){return [17,11,6][L]*(.7+Math.random()*.6)},
+  progress(G,id,done,solved){const p=G.p[id];if(!p||p.fin)return;p.done=Math.max(0,Math.min(4,done|0));if(solved)this.finish(G,id);p.s=p.done+p.bonus},
+  finish(G,id){const p=G.p[id];p.done=4;p.fin=++G.order;p.bonus=[3,2,1][p.fin-1]||0;p.s=p.done+p.bonus},
+  tick(G,dt){for(const id in G.p){const p=G.p[id],L=lvl(id);if(L<0||p.fin)continue;p.next-=dt;
+    if(p.next<=0){p.done++;p.next=this.botTime(L);if(p.done>=4)this.finish(G,id);p.s=p.done+p.bonus}}},
+  over(G,dt){const all=Object.values(G.p);if(!all.length||all.some(p=>!p.fin)){G.endIn=null;return false}
+    G.endIn=(G.endIn==null?2:G.endIn)-dt;return G.endIn<=0},
+  snap(G){return {p:Object.entries(G.p).map(([id,p])=>[id,p.done,p.fin])}},
+  draw(c,s){
+    if(!BZ||BZ.seed!==s.seed)BZ=makeBeads(s.seed);
+    c.fillStyle='#5b3f8c';round(c,0,0,W,H,8);c.fill();
+    // everyone's progress
+    s.p.forEach(([id,done,fin],i)=>{const pl=players[id];if(!pl)return;const y=20+i*8;c.fillStyle=id===net.id?'#fff3':'#0002';round(c,8,y-3.5,W-16,7,3);c.fill();
+      c.font='4.6px sans-serif';c.textAlign='left';c.fillStyle='#fff';c.fillText(pl.pet+' '+pl.name,11,y+.3);c.textAlign='right';
+      c.fillText((fin?['🥇','🥈','🥉','🏁'][fin-1]||'🏁':'')+' 🧪'+done+'/4',W-11,y+.3);c.textAlign='center'});
+    const ty=TY+Math.max(0,s.p.length-4)*8;
+    BZ.t.forEach((tube,i)=>{const x=TX(i),full=isDone(tube),lift=BZ.sel===i;
+      c.fillStyle=full?'#7bd14855':'#ffffff22';c.strokeStyle=full?'#7bd148':lift?'#ffc93c':'#ffffffaa';c.lineWidth=1;
+      round(c,x-6.5,ty+20,13,TH,5);c.fill();c.stroke();
+      tube.forEach((b,j)=>{let y=ty+20+TH-7-j*11;if(lift&&j===tube.length-1)y=ty+8;
+        c.fillStyle=BC[b];c.beginPath();c.arc(x,y,5,0,7);c.fill();c.fillStyle='#fff';c.font='bold 5px sans-serif';c.fillText(BSYM[b],x,y+.4)});
+      if(full){c.font='6px sans-serif';c.fillText('✅',x,ty+TH+28)}});
+    c.font='bold 5px sans-serif';c.fillStyle='#fff';
+    c.fillText(BZ.solved?'🎉 All sorted!':s.cd>0?'Get ready…':'Tap a tube, then tap where to put it',W/2,ty+TH+40);
+    if(BZ.solved){c.font='4.5px sans-serif';c.fillText('Waiting for the others…',W/2,ty+TH+48)}
+  }};
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function isDone(t){return t.length===CAP&&t.every(b=>b===t[0])}
+function makeBeads(seed){const r=rng(seed);let t;
+  do{const all=[];for(let c=0;c<4;c++)for(let k=0;k<CAP;k++)all.push(c);
+    for(let i=all.length-1;i>0;i--){const j=r()*(i+1)|0;[all[i],all[j]]=[all[j],all[i]]}
+    t=[0,1,2,3].map(i=>all.slice(i*CAP,i*CAP+CAP));}while(t.some(isDone));
+  t.push([],[]);return {seed,t,sel:-1,done:0,solved:false}}
+function beadTap(x,y){if(!BZ||!snap||snap.cd>0||BZ.solved)return;
+  const ty=TY+Math.max(0,snap.p.length-4)*8,i=Math.round((x-10)/16);if(i<0||i>=TUBES||y<ty||y>ty+TH+30)return;
+  const t=BZ.t;
+  if(BZ.sel<0){if(t[i].length&&!isDone(t[i])){BZ.sel=i;beep(500,.05)}return}
+  if(BZ.sel===i){BZ.sel=-1;return}
+  const from=t[BZ.sel],to=t[i],col=from[from.length-1];
+  if(to.length<CAP&&(!to.length||to[to.length-1]===col)){let moved=0;while(from.length&&from[from.length-1]===col&&to.length<CAP){to.push(from.pop());moved++}
+    BZ.sel=-1;beep(650+moved*60,.08,'triangle');
+    const done=t.filter(isDone).length;if(done>BZ.done)beep(1000,.15,'triangle');BZ.done=done;BZ.solved=done===4;
+    if(BZ.solved)[784,988,1175].forEach((f,k)=>setTimeout(()=>beep(f,.15,'triangle'),k*120));
+    if(isHost){if(G&&G.p[net.id])MG.beads.progress(G,net.id,done,BZ.solved)}else net.send({t:'bp',d:done,f:BZ.solved},hostId)}
+  else{beep(160,.12,'sawtooth');BZ.sel=t[i].length&&!isDone(t[i])?i:-1}}
 
 // ---------- drawing & touch (everyone) ----------
 const cv=$('#cv'),cx=cv.getContext('2d');let scale=1,offX=0,offY=0,shown={},lastSend=0,myScore=0,lastCd=-1;
+function smooth(id,x,y,k){let o=shown[id];if(!o)o=shown[id]={x,y};o.x+=(x-o.x)*(k||.35);o.y+=(y-o.y)*(k||.35);return o}
 function fit(){const w=innerWidth,h=innerHeight,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';
   scale=Math.min(w/W,h/H)*dpr;offX=(w*dpr-W*scale)/2;offY=(h*dpr-H*scale)/2}
 addEventListener('resize',fit);
-function startView(){phase='game';snap=null;$('#dice').style.display='none';$('#note').textContent='';shown={};myScore=0;lastCd=-1;show('game');fit();cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
-function finger(e){const dpr=devicePixelRatio||1;const x=(e.clientX*dpr-offX)/scale,y=(e.clientY*dpr-offY)/scale;
-  // aim a little above the finger so the animal isn't hidden under it
-  const tx=Math.max(0,Math.min(W,x)),ty=Math.max(0,Math.min(H,y-10));
-  if(isHost){if(G&&G.p[net.id]){G.p[net.id].tx=tx;G.p[net.id].ty=ty}}
-  else{const now=performance.now();if(now-lastSend>45){lastSend=now;net.send({t:'in',x:+tx.toFixed(1),y:+ty.toFixed(1)},hostId)}}}
-cv.addEventListener('pointerdown',e=>{if(!ac)beep(1,.01);finger(e)});
+function startView(){phase='game';snap=null;BZ=null;$('#dice').style.display='none';$('#note').textContent='';shown={};myScore=0;lastCd=-1;hitsSeen=0;missSeen=0;show('game');fit();cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
+function world(e){const dpr=devicePixelRatio||1;return [Math.max(0,Math.min(W,(e.clientX*dpr-offX)/scale)),Math.max(0,Math.min(H,(e.clientY*dpr-offY)/scale))]}
+function finger(e){if(!snap||snap.g==='beads')return;const [x,y]=world(e);
+  if(isHost){if(G&&G.p[net.id])MG[G.game].input(G,net.id,x,y)}
+  else{const now=performance.now();if(now-lastSend>45){lastSend=now;net.send({t:'in',x:+x.toFixed(1),y:+y.toFixed(1)},hostId)}}}
+cv.addEventListener('pointerdown',e=>{if(!ac)beep(1,.01);if(snap&&snap.g==='beads'){const [x,y]=world(e);beadTap(x,y)}else finger(e)});
 cv.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')finger(e)});
 function draw(){
   raf=requestAnimationFrame(draw);if(phase!=='game'&&phase!=='board')return;
   const c=cx;c.setTransform(1,0,0,1,0,0);c.fillStyle='#1d7f74';c.fillRect(0,0,cv.width,cv.height);
-  c.setTransform(scale,0,0,scale,offX,offY);
+  c.setTransform(scale,0,0,scale,offX,offY);c.textAlign='center';c.textBaseline='middle';
   if(phase==='board'){drawBoard(c);return}
-  // island
-  c.fillStyle='#f3d98b';round(c,0,0,W,H,10);c.fill();c.fillStyle='#8fd16a';round(c,4,4,W-8,H-8,8);c.fill();
-  c.fillStyle='#7cc45a';for(let i=0;i<14;i++){c.beginPath();c.arc((i*37)%W,(i*53)%H,6,0,7);c.fill()}
-  if(!snap){c.fillStyle='#fff';c.font='bold 8px sans-serif';c.textAlign='center';c.fillText('Connecting…',W/2,H/2);return}
-  c.textAlign='center';c.textBaseline='middle';
-  // stars
-  for(const s of snap.st){c.font=(s[3]?12:8)+'px sans-serif';c.fillText(s[3]?'🌟':'⭐',s[1],s[2])}
-  // players (smoothed)
-  for(const [id,x,y,sc] of snap.p){const pl=players[id];if(!pl)continue;let o=shown[id];if(!o)o=shown[id]={x,y};
-    o.x+=(x-o.x)*.35;o.y+=(y-o.y)*.35;
-    if(id===net.id){c.fillStyle='#fff';c.beginPath();c.arc(o.x,o.y,R+1.4,0,7);c.fill();if(sc>myScore){beep(sc-myScore>1?1200:880,.12,'triangle');myScore=sc}}
-    c.fillStyle=pl.color;c.beginPath();c.arc(o.x,o.y,R,0,7);c.fill();
-    c.font='8px sans-serif';c.fillText(pl.pet,o.x,o.y+.5);
-    c.font='bold 3.6px sans-serif';c.fillStyle='#17324d';c.fillText(pl.name,o.x,o.y+R+3.5)}
-  // score bar
+  if(!snap||!MG[snap.g]){c.fillStyle='#fff';c.font='bold 8px sans-serif';c.fillText('Connecting…',W/2,H/2);return}
+  MG[snap.g].draw(c,snap);
+  // score bar (green numbers are easy to read)
   c.fillStyle='#0006';round(c,2,2,W-4,10,4);c.fill();
-  const ps=snap.p;const wEach=(W-24)/Math.max(1,ps.length);c.font='bold 5px sans-serif';
-  ps.forEach(([id,,,sc],i)=>{const pl=players[id];if(!pl)return;c.fillStyle='#6dff7a';c.fillText(pl.pet+' '+sc,6+wEach*i+wEach/2,7.5)});
-  c.fillStyle='#fff';c.fillText('⏱'+Math.max(0,snap.time),W-9,7.5);
-  // countdown
+  const sc=snap.sc,wEach=(W-24)/Math.max(1,sc.length);c.font='bold 5px sans-serif';
+  sc.forEach(([id,v],i)=>{const pl=players[id];if(!pl)return;c.fillStyle='#6dff7a';c.fillText(pl.pet+' '+v,6+wEach*i+wEach/2,7.5);
+    if(id===net.id&&v>myScore){if(snap.g==='stars')beep(v-myScore>1?1200:880,.12,'triangle');myScore=v}});
+  c.fillStyle='#fff';c.fillText('⏱'+snap.time,W-9,7.5);
   const m=$('#msg');if(snap.cd>0){m.textContent=snap.cd;if(snap.cd!==lastCd){beep(440,.15);lastCd=snap.cd}}
-  else if(snap.time>LEN-1){m.textContent='Go!';if(lastCd!==0){beep(880,.25);lastCd=0}}else m.textContent='';
+  else if(snap.time>snap.len-1){m.textContent='Go!';if(lastCd!==0){beep(880,.25);lastCd=0}}else m.textContent='';
 }
 function round(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 
@@ -415,8 +528,22 @@ function showChamp(id){phase='champ';clearTimeout(bTimer);cancelAnimationFrame(r
 
 // ---------- computer players ----------
 $('#addBot').onclick=()=>{if(!isHost||Object.keys(players).length>=MAX)return;const id='bot'+(++botN);
-  players[id]={name:'Robo '+botN,pet:['🤖','👾','🦾'][(botN-1)%3],color:freeColor(),score:0,bot:1};beep(400,.1,'square');sendLobby();showLobby()};
-$('#plist').onclick=e=>{const id=e.target.dataset&&e.target.dataset.bot;if(id&&isHost){delete players[id];sendLobby();showLobby()}};
+  players[id]={name:'Robo '+botN,pet:BOTPETS[(botN-1)%BOTPETS.length],color:freeColor(),score:0,bot:1,lvl:0};beep(400,.1,'square');sendLobby();showLobby()};
+$('#plist').onclick=e=>{if(!isHost)return;const d=e.target.dataset||{};
+  if(d.bot){delete players[d.bot];sendLobby();showLobby();return}
+  const row=e.target.closest('.pl');const ed=d.edit||(row&&row.querySelector('[data-edit]')&&row.querySelector('[data-edit]').dataset.edit);if(ed)openBot(ed)};
+// robot card: name, icon, how hard
+const BOTPETS=['🤖','👾','🦾','👽','🐙','🦖','🐲','👻','🎃','🦄'];let editBot=null;
+function openBot(id){editBot=id;const p=players[id];if(!p)return;$('#bName').value=p.name;renderBot();$('#botEd').classList.add('on')}
+function renderBot(){const p=players[editBot];if(!p)return;
+  $('#bIcons').innerHTML=BOTPETS.map(x=>`<button class="${x===p.pet?'sel':''}" data-ic="${x}">${x}</button>`).join('');
+  $('#bLvl').innerHTML=LVL.map(([e,n],i)=>`<button class="opt${(p.lvl||0)===i?' sel':''}" data-lv="${i}">${e} ${n}<span class="small" style="margin-left:auto">${['slow, makes mistakes','pretty good','fast and clever'][i]}</span></button>`).join('')}
+$('#bIcons').onclick=e=>{const b=e.target.closest('button');if(!b||!players[editBot])return;players[editBot].pet=b.dataset.ic;beep(660,.06);renderBot();sendLobby();showLobby()};
+$('#bLvl').onclick=e=>{const b=e.target.closest('button');if(!b||!players[editBot])return;players[editBot].lvl=+b.dataset.lv;beep(500+100*b.dataset.lv,.08);renderBot();sendLobby();showLobby()};
+$('#bName').oninput=()=>{if(players[editBot]){players[editBot].name=$('#bName').value.trim().slice(0,10)||'Robo';sendLobby();showLobby()}};
+$('#bDone').onclick=()=>{$('#botEd').classList.remove('on');beep(700,.08)};
+$('#bDel').onclick=()=>{delete players[editBot];$('#botEd').classList.remove('on');sendLobby();showLobby()};
+$('#botEd').onclick=e=>{if(e.target.id==='botEd')$('#botEd').classList.remove('on')};
 
 // ---------- mode + mini game choice (host picks, others see it) ----------
 function renderSettings(){const box=$('#setbox');if(phase!=='lobby'){box.style.display='none';return}box.style.display='block';const d=isHost?'':' disabled';
@@ -450,6 +577,9 @@ $('#howTxt').innerHTML=`
 <p>After everyone moves, it's mini game time! 🥇 gets +3 steps, 🥈 +2, 🥉 +1.</p><p>First to reach the 💎 treasure wins!</p>
 <h3>🎮 Mini game mode</h3><p>No map, just the mini games the host picked, one after another.</p>
 <h3>⭐ Star Grab</h3><p>Drag your finger and your animal follows it. Catch the falling stars! ⭐ = 1 point, 🌟 = 3 points. Bump your friends out of the way!</p>
+<h3>🏓 Pong</h3><p>Each player guards one side. Slide your finger to move your paddle (the one that says YOU). If the ball gets past someone, everyone else gets a point!</p>
+<h3>🟣 Bead Sort</h3><p>Everyone gets the same puzzle. Tap a tube, then tap another tube to move the top beads there. Beads can only go on the same colour or into an empty tube. Fill each tube with one colour (look at the symbols ● ▲ ■ ★ too). 1 point per full tube, and a bonus for finishing first!</p>
+<h3>🤖 Computer players</h3><p>The host can add robots in the lobby. Tap ✏️ to change a robot's name, icon and how hard it is.</p>
 <h3>⚙️ Menu</h3><p>Turn the sound on or off, read these rules, or go back to the lobby.</p>`;
 
 // ---------- QR code for joining ----------
@@ -458,10 +588,10 @@ function drawQR(){const cv=$('#qr');if(!window.QR||cv.dataset.code===roomCode)re
     QR(url).toCanvas(cv,{on:[23,50,77,255],off:[255,255,255,255],padX:2,padY:2})}catch(e){cv.style.display='none'}}
 
 // ---------- results ----------
-function showResults(pl){
+function showResults(pl,g){
   phase='results';players=pl;cancelAnimationFrame(raf);$('#msg').textContent='';
   const list=Object.entries(pl).sort((a,b)=>b[1].score-a[1].score),medal=['🥇','🥈','🥉','🎈'],bo=bonuses(pl);
-  $('#rlist').innerHTML=list.map(([id,p],i)=>`<div class="pl"><span class="place">${medal[i]}</span><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}<span style="margin-left:auto;text-align:right">⭐ ${p.score}${bo[id]?`<br><span class="small" style="opacity:1;color:#2a9d8f">+${bo[id]} steps</span>`:''}</span></div>`).join('');
+  $('#rlist').innerHTML=list.map(([id,p],i)=>`<div class="pl"><span class="place">${medal[i]}</span><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}<span style="margin-left:auto;text-align:right">${UNIT[g]||'⭐'} ${p.score}${bo[id]&&S.mode==='map'?`<br><span class="small" style="opacity:1;color:#2a9d8f">+${bo[id]} steps</span>`:''}</span></div>`).join('');
   $('#again').textContent=S.mode==='mini'?'▶️ Next mini game':'🗺️ Back to the map';$('#rwait').textContent=S.mode==='mini'?'The host will start the next game':'The host will take everyone back to the map';
   $('#again').style.display=isHost?'block':'none';$('#rwait').style.display=isHost?'none':'block';
   show('results');beep(660,.15);setTimeout(()=>beep(880,.2),160);
