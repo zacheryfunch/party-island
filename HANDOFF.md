@@ -35,5 +35,10 @@ A party game for phones. Everyone on the **same Wi‑Fi**, each on their own pho
 11. Polish: install to the home screen (PWA), nicer sounds.
 - Later idea: phones side by side make one big playground.
 
+## Two sessions (from 29 Nov 2026, 23:15)
+- **Main session:** index.html (lobby, map, menus, robots, debug), version log, HANDOFF.md, testing + merging pull requests, publishing.
+- **Mini games session:** one file per game in `games/`, on a branch `game/<name>`, then a pull request. Full rules in **GAMES.md** (also in the claude.ai project "party island").
+- v1.8: the games were moved into games/stars.js, games/pong.js, games/beads.js. Games add themselves to `MG` (name, unit, how, len, init/add/input/tick/snap/draw, optional reset/tap/msg/over).
+
 ## Zach's way of working
 Plain, warm language. Explain → do → show what changed → let him test. Ask before new folders. Mark recommendations "(Recommended)". End by saying "Verified by me" or "test this".
