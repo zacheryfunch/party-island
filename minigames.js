@@ -3,17 +3,16 @@
 //   💥 Bumper Island · 💣 Hot Potato · 🎨 Paint the Floor · 🌋 Lava Hop
 //   👑 King of the Hill · 🎣 Fishing Frenzy · 🍉 Fruit Slice · 🧠 Memory Match
 //
-// They live in this separate file so they never clash with work on index.html.
-// To switch them on, index.html needs ONE line, right after its main <script>…</script>:
-//     <script src="minigames.js"></script>
+// They share helpers, so they live together in one file (see GAMES.md).
+// Switched on by <script src="minigames.js"></script> after the other game scripts in index.html.
 //
 // Snapshot keys must not reuse t, g, len, seed, time, cd or sc (index.html uses those).
 // Same plan as the other games: the host runs everything (MG.<id>.init/add/input/tick/snap/draw),
-// the phones only send their finger. Memory Match sends taps as x+1000 through the normal finger message.
+// the phones only send their finger. Memory Match uses tap() + its own 'gm' message.
 // =====================================================================
 (function(){
 'use strict';
-if(typeof MG==='undefined'||typeof GAMES==='undefined')return; // index.html didn't load first
+if(typeof MG==='undefined')return; // index.html didn't load first
 
 // ---------- shared helpers ----------
 const TOP=14;                                     // the score bar sits above this line
@@ -68,7 +67,9 @@ function meSound(id,f,d,t){if(id===net.id)beep(f,d,t)}
 // 💥 BUMPER ISLAND — the island shrinks; stay on it for points, push others into the sea
 // =====================================================================
 const BX=50,BY=88;
-MG.bump={len:40,
+MG.bump={name:'💥 Bumper Island',unit:'🏝️',len:40,
+  how:'Every 2 seconds on the island = 1 point. Push someone into the sea for +3! The island gets smaller and smaller…',
+  reset(){V.seed=0},
   init(G){G.rad=44},
   add(G,id){const n=Object.keys(G.p).length-1,a=n*Math.PI/2+Math.PI/4;spot(G,id,BX+Math.cos(a)*20,BY+Math.sin(a)*20);Object.assign(G.p[id],{out:0,shield:0,clock:0})},
   input(G,id,x,y){const p=G.p[id];p.tx=x;p.ty=y-10},
@@ -106,7 +107,9 @@ MG.bump={len:40,
 // =====================================================================
 // 💣 HOT POTATO — bump someone to pass the bomb; everyone else scores when it goes BOOM
 // =====================================================================
-MG.potato={len:45,
+MG.potato={name:'💣 Hot Potato',unit:'🎉',len:45,
+  how:'If the 💣 is above you, bump into someone to pass it! When it goes BOOM, everyone else gets a point.',
+  reset(){V.seed=0},
   init(G){G.bomb='';G.fuse=0;G.full=1;G.next=1.2;G.pass=0},
   add(G,id){spot(G,id)},
   input(G,id,x,y){const p=G.p[id];p.tx=x;p.ty=y-10},
@@ -147,7 +150,9 @@ MG.potato={len:45,
 // =====================================================================
 const PC=10,PR=14,PS=10,PY=16;
 const cellAt=(x,y)=>Math.max(0,Math.min(PR-1,Math.floor((y-PY)/PS)))*PC+Math.max(0,Math.min(PC-1,Math.floor(x/PS)));
-MG.paint={len:35,
+MG.paint={name:'🎨 Paint the Floor',unit:'🟩',len:35,
+  how:'Run around and paint the floor your colour. Paint over the others! Most squares wins.',
+  reset(){V.seed=0},
   init(G){G.grid=new Array(PC*PR).fill(-1);G.slot={};G.n=0},
   add(G,id){spot(G,id);G.slot[id]=G.n++},
   input(G,id,x,y){const p=G.p[id];p.tx=x;p.ty=y-10},
@@ -174,7 +179,9 @@ MG.paint={len:35,
 const LC=5,LR=7,LS=20,LY=16;
 const tileAt=(x,y)=>Math.max(0,Math.min(LR-1,Math.floor((y-LY)/LS)))*LC+Math.max(0,Math.min(LC-1,Math.floor(x/LS)));
 const tileXY=i=>[(i%LC+.5)*LS,LY+(Math.floor(i/LC)+.5)*LS];
-MG.lava={len:40,
+MG.lava={name:'🌋 Lava Hop',unit:'🟡',len:40,
+  how:'Collect the gold coins. ⚠️ Orange tiles turn into lava, so get off them fast! Lava costs you 2 coins.',
+  reset(){V.seed=0},
   init(G){G.tiles=Array.from({length:LC*LR},()=>({k:0,t:0}));G.wave=2;G.coins=[];G.cid=0;G.cnext=0},
   add(G,id){spot(G,id);G.p[id].safe=0},
   input(G,id,x,y){const p=G.p[id];p.tx=x;p.ty=y-10},
@@ -214,7 +221,9 @@ MG.lava={len:40,
 // =====================================================================
 // 👑 KING OF THE HILL — stand in the moving gold circle. Alone = 2 points a second, shared = 1
 // =====================================================================
-MG.hill={len:40,
+MG.hill={name:'👑 King of the Hill',unit:'👑',len:40,
+  how:'Stand in the moving gold circle. Alone in it = 2 points a second, shared = 1. Push the others out!',
+  reset(){V.seed=0},
   init(G){G.h={x:50,y:88,vx:11,vy:8,r:16};G.clock=0;G.in=[]},
   add(G,id){spot(G,id)},
   input(G,id,x,y){const p=G.p[id];p.tx=x;p.ty=y-10},
@@ -247,7 +256,9 @@ MG.hill={len:40,
 // 🎣 FISHING FRENZY — drag your hook onto fish. 🐟 1 · 🐠 2 · 🐡 3. The 🦈 scares your hook away!
 // =====================================================================
 const DOCK=26,FISH=[['🐟',1,.6,13],['🐠',2,.24,17],['🐡',3,.08,24],['🦈',0,.08,15]];
-MG.fish={len:40,
+MG.fish={name:'🎣 Fishing Frenzy',unit:'🐟',len:40,
+  how:'Drag your hook onto the fish: 🐟 1, 🐠 2, 🐡 3 points. The 🦈 shark scares your hook for a moment!',
+  reset(){V.seed=0},
   init(G){G.fish=[];G.fid=0;G.next=0},
   add(G,id){const n=Object.keys(G.p).length-1;spot(G,id,20+(n%4)*20,70)},
   input(G,id,x,y){const p=G.p[id];p.tx=x;p.ty=Math.max(DOCK+4,y-10)},
@@ -286,7 +297,9 @@ MG.fish={len:40,
 // =====================================================================
 const FRUITS=['🍉','🍎','🍊','🍌','🍇','🍓','🍑','🍍','💣']; // 7 = pineapple (+3), 8 = bomb
 function segDist(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/l));return Math.hypot(px-(x1+t*dx),py-(y1+t*dy))}
-MG.fruit={len:35,
+MG.fruit={name:'🍉 Fruit Slice',unit:'🍉',len:35,
+  how:'Swipe your finger through the flying fruit: +1, 🍍 +3. Don’t cut the 💣 (−2)!',
+  reset(){V.seed=0},
   init(G){G.fr=[];G.fid=0;G.next=.4;G.tr={}},
   add(G,id){G.p[id].last=null;G.tr[id]=[]},
   input(G,id,x,y){const p=G.p[id];if(!p)return;const l=p.last;p.last={x,y,t:G.t};(G.tr[id]=G.tr[id]||[]).push([x,y,G.t]);
@@ -322,14 +335,19 @@ const ME=['🐳','🦋','🌈','🍦','🚗','🎈','🌻','🐞','🍩','🦄',
 const MCOL=4,MROW=5,CW=21,CH=25,cardXY=i=>[50+(i%MCOL-1.5)*23,26+Math.floor(i/MCOL)*27.5];
 function cardHit(x,y){for(let i=0;i<MCOL*MROW;i++){const [cx,cy]=cardXY(i);if(Math.abs(x-cx)<CW/2+1&&Math.abs(y-cy)<CH/2+1)return i}return -1}
 function rngM(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-MG.memory={len:60,
+MG.memory={name:'🧠 Memory Match',unit:'🃏',len:60,
+  how:'One table of cards for everyone. Tap 2 cards: a pair is 1 point. Watch the others’ cards too, it helps you remember!',
+  reset(){V.seed=0},
   init(G){G.deal=0;this.deal(G)},
   deal(G){const r=rngM(G.seed+G.deal*7919),pool=ME.slice();for(let i=pool.length-1;i>0;i--){const j=r()*(i+1)|0;[pool[i],pool[j]]=[pool[j],pool[i]]}
     const cards=[];pool.slice(0,MCOL*MROW/2).forEach(e=>cards.push(e,e));for(let i=cards.length-1;i>0;i--){const j=r()*(i+1)|0;[cards[i],cards[j]]=[cards[j],cards[i]]}
     G.cards=cards.map(e=>({e,up:'',gone:0}));G.redeal=0;for(const id in G.p){G.p[id].mem={};G.p[id].pick=[];G.p[id].wait=0}},
   add(G,id){Object.assign(G.p[id],{pick:[],wait:0,mem:{},th:1.5})},
-  input(G,id,x,y){if(x>=1000)this.tap(G,id,x-1000,y)},           // ordinary finger moves are ignored
-  tap(G,id,x,y){if(G.t>0)this.flip(G,id,cardHit(x,y))},
+  input(){},                                                   // finger slides do nothing here
+  tap(x,y){if(!snap||snap.cd>0)return;const i=cardHit(x,y);if(i<0)return;   // every phone: a tap on a card
+    if(isHost){if(G&&G.p[net.id])this.hostFlip(G,net.id,i)}else if(net&&hostId)net.send({t:'gm',i},hostId)},
+  msg(G,from,m){this.hostFlip(G,from,m.i|0)},                    // host: a card tap from another phone
+  hostFlip(G,id,i){if(G.t>0)this.flip(G,id,i)},
   flip(G,id,i){const p=G.p[id],c=G.cards[i];if(!p||!c||c.gone||c.up||p.wait>0||p.pick.length>=2)return;
     c.up=id;p.pick.push(i);ev(G,'flip',id);
     for(const b in G.p){const L=lvl(b);if(L>=0&&Math.random()<[.35,.65,.9][L])G.p[b].mem[i]=c.e}
@@ -358,27 +376,4 @@ MG.memory={len:60,
       else if(k==='miss')meSound(id,200,.12,'sawtooth');else if(k==='deal')beep(520,.15,'triangle')});
     drawPops(c);hint(c,s,['Tap 2 cards to find a pair 🧠','Your cards get your colour']);
   }};
-// Memory Match needs real taps (not finger slides): send them as x+1000 through the normal finger message
-cv.addEventListener('pointerdown',e=>{if(!snap||snap.g!=='memory'||snap.cd>0)return;const [x,y]=world(e);
-  if(isHost){if(G&&G.p[net.id])MG.memory.tap(G,net.id,x,y)}else if(net&&hostId)net.send({t:'in',x:r1(x+1000),y:r1(y)},hostId)});
-
-// ---------- plug them into the lobby, results and "How to play" ----------
-const NEW=[['bump','💥 Bumper Island','🏝️'],['potato','💣 Hot Potato','🎉'],['paint','🎨 Paint the Floor','🟩'],['lava','🌋 Lava Hop','🟡'],
-  ['hill','👑 King of the Hill','👑'],['fish','🎣 Fishing Frenzy','🐟'],['fruit','🍉 Fruit Slice','🍉'],['memory','🧠 Memory Match','🃏']];
-for(const [id,name,unit] of NEW){const g=GAMES.find(x=>x[0]===id);
-  if(g)g[2]=1;else{const soon=GAMES.findIndex(x=>!x[2]);GAMES.splice(soon<0?GAMES.length:soon,0,[id,name,1])}
-  UNIT[id]=unit;if(!S.games.includes(id))S.games.push(id)}
-{const rank=x=>{const n=NEW.findIndex(q=>q[0]===x[0]);return n<0?GAMES.indexOf(x):100+n};const ready=GAMES.filter(x=>x[2]).sort((a,b)=>rank(a)-rank(b)),soon=GAMES.filter(x=>!x[2]);GAMES.length=0;GAMES.push(...ready,...soon)} // ready games first
-const how={bump:'<h3>💥 Bumper Island</h3><p>Every 2 seconds on the island = 1 point. Push someone into the sea for +3! The island gets smaller and smaller…</p>',
-  potato:'<h3>💣 Hot Potato</h3><p>If the 💣 is above you, bump into someone to pass it! When it goes BOOM, everyone else gets a point.</p>',
-  paint:'<h3>🎨 Paint the Floor</h3><p>Run around and paint the floor your colour. Paint over the others! Most squares wins.</p>',
-  lava:'<h3>🌋 Lava Hop</h3><p>Collect the gold coins. ⚠️ Orange tiles turn into lava, so get off them fast! Lava costs you 2 coins.</p>',
-  hill:'<h3>👑 King of the Hill</h3><p>Stand in the moving gold circle. Alone in it = 2 points a second, shared = 1. Push the others out!</p>',
-  fish:'<h3>🎣 Fishing Frenzy</h3><p>Drag your hook onto the fish: 🐟 1, 🐠 2, 🐡 3 points. The 🦈 shark scares your hook for a moment!</p>',
-  fruit:'<h3>🍉 Fruit Slice</h3><p>Swipe your finger through the flying fruit: +1, 🍍 +3. Don’t cut the 💣 (−2)!</p>',
-  memory:'<h3>🧠 Memory Match</h3><p>One table of cards for everyone. Tap 2 cards: a pair is 1 point. Watch the others’ cards too, it helps you remember!</p>'};
-const box=document.getElementById('howTxt');
-if(box){const hs=[...box.querySelectorAll('h3')],bot=hs.find(h=>h.textContent.includes('Computer'));
-  const html=NEW.map(([id])=>how[id]).join('');if(bot)bot.insertAdjacentHTML('beforebegin',html);else box.insertAdjacentHTML('beforeend',html)}
-if(typeof renderSettings==='function'&&typeof phase!=='undefined'&&phase==='lobby')renderSettings();
 })();
