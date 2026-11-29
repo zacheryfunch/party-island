@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1fb5c9">
+<title>Party Island</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏝️</text></svg>">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#17324d;background:linear-gradient(#5fd3e6,#1fb5c9);user-select:none;-webkit-user-select:none}
+.scr{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;padding:max(16px,env(safe-area-inset-top)) 16px 16px;overflow:auto}
+.scr.on{display:flex}
+h1{font-size:40px;margin:8px 0 4px;color:#fff;text-shadow:0 3px 0 #0d7f8f}
+h2{margin:8px 0;color:#fff;text-shadow:0 2px 0 #0d7f8f}
+.card{background:#fffdf3;border-radius:22px;padding:16px;width:100%;max-width:380px;box-shadow:0 6px 0 #0d7f8f33;margin:8px 0}
+label{font-weight:700;display:block;margin:4px 0 6px}
+input{width:100%;font-size:22px;padding:10px 12px;border:3px solid #c9e9ee;border-radius:14px;outline:none;font-weight:700;color:#17324d;background:#fff}
+input:focus{border-color:#1fb5c9}
+.pets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.pets button{font-size:30px;padding:6px 0;border-radius:14px;border:3px solid transparent;background:#eef8f9}
+.pets button.sel{border-color:#ff8a3d;background:#fff1e6}
+.btn{display:block;width:100%;font-size:22px;font-weight:800;padding:14px;border:0;border-radius:18px;color:#fff;background:#ff8a3d;box-shadow:0 5px 0 #c85f17;margin:10px 0 4px}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #c85f17}
+.btn.blue{background:#3fa7ff;box-shadow:0 5px 0 #1f6fb8}
+.btn.grey{background:#9bb3bf;box-shadow:0 5px 0 #6c8592}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px}
+.code{font-size:56px;font-weight:900;letter-spacing:10px;text-align:center;color:#ff8a3d}
+.small{font-size:14px;opacity:.75;text-align:center}
+.pl{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700;padding:8px 10px;border-radius:14px;margin:6px 0;background:#eef8f9}
+.dot{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px}
+#game{padding:0;background:#2a9d8f;touch-action:none}
+canvas{display:block;touch-action:none}
+#msg{position:absolute;left:0;right:0;top:40%;text-align:center;font-size:72px;font-weight:900;color:#fff;text-shadow:0 4px 0 #0008;pointer-events:none}
+.place{font-size:34px}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<section id="home" class="scr on">
+  <h1>🏝️ Party Island</h1>
+  <div class="card">
+    <label>Your name</label>
+    <input id="name" maxlength="10" placeholder="Name" autocomplete="off">
+    <label style="margin-top:12px">Pick your animal</label>
+    <div class="pets" id="pets"></div>
+  </div>
+  <div class="card">
+    <button class="btn" id="make">🎉 Make a room</button>
+    <label style="margin-top:14px">…or join a friend</label>
+    <div class="row">
+      <input id="code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;text-align:center;letter-spacing:6px">
+      <button class="btn blue" id="join" style="width:auto;margin:0;padding:10px 18px">Join</button>
+    </div>
+    <div class="small" id="homeMsg" style="margin-top:8px;color:#c0392b;opacity:1"></div>
+  </div>
+</section>
+
+<!-- LOBBY -->
+<section id="lobby" class="scr">
+  <h2>Room code</h2>
+  <div class="card"><div class="code" id="lcode">----</div>
+    <div class="small">Friends on the same Wi‑Fi type this code to join</div></div>
+  <div class="card"><div id="plist"></div></div>
+  <div class="card">
+    <button class="btn" id="start">⭐ Start Star Grab!</button>
+    <div class="small" id="wait">Waiting for the host to start…</div>
+    <button class="btn grey" id="leave">Leave</button>
+  </div>
+</section>
+
+<!-- GAME -->
+<section id="game" class="scr"><canvas id="cv"></canvas><div id="msg"></div></section>
+
+<!-- RESULTS -->
+<section id="results" class="scr">
+  <h1>🏆 Results</h1>
+  <div class="card" id="rlist"></div>
+  <div class="card"><button class="btn" id="again">Back to lobby</button>
+  <div class="small" id="rwait">The host will take everyone back</div></div>
+</section>
+
+<script src="net.js"></script>
+<script>
+'use strict';
+// ---------- basics ----------
+const $=s=>document.querySelector(s);
+const APP='zacheryfunch-party-island';
+const PETS=['🐸','🐵','🐱','🐶','🐰','🦊','🐼','🐧','🐯','🐨'];
+const COLORS=['#ff5a5f','#3fa7ff','#ffc93c','#7bd148'];
+const MAX=4;
+const LOCAL=location.search.includes('local'); // test mode: tabs in one browser talk directly
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id))}
+
+let me={name:store.get('pi-name')||'',pet:store.get('pi-pet')||PETS[0]};
+$('#name').value=me.name;
+PETS.forEach(p=>{const b=document.createElement('button');b.textContent=p;if(p===me.pet)b.className='sel';
+  b.onclick=()=>{me.pet=p;store.set('pi-pet',p);document.querySelectorAll('.pets button').forEach(x=>x.classList.toggle('sel',x===b));beep(660,.08)};
+  $('#pets').appendChild(b)});
+$('#name').oninput=()=>{me.name=$('#name').value.trim();store.set('pi-name',me.name)};
+const q=new URLSearchParams(location.search).get('room');if(q)$('#code').value=q.toUpperCase();
+
+// ---------- sound ----------
+let ac=null;
+function beep(f,d,type){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();
+  o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);
+  o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+
+// ---------- network: send(msg, to?) ; to = peer id or nothing for everyone ----------
+let net=null;
+function connect(code,h){
+  if(LOCAL){ // BroadcastChannel stand-in, for testing in one browser
+    const id=Math.random().toString(36).slice(2,8),bc=new BroadcastChannel('pi-'+code),peers=new Set();
+    bc.onmessage=e=>{const m=e.data;if(m.from===id||(m.to&&m.to!==id))return;
+      if(m.sys==='hello'||m.sys==='ack'){if(!peers.has(m.from)){peers.add(m.from);h.join(m.from)}if(m.sys==='hello')bc.postMessage({sys:'ack',from:id,to:m.from});return}
+      if(m.sys==='bye'){if(peers.delete(m.from))h.leave(m.from);return}
+      h.msg(m.d,m.from)};
+    bc.postMessage({sys:'hello',from:id});
+    const bye=()=>bc.postMessage({sys:'bye',from:id});addEventListener('beforeunload',bye);
+    return {id,send:(d,to)=>bc.postMessage({from:id,to:to||null,d}),leave(){bye();bc.close()}};
+  }
+  const room=Trystero.joinRoom({appId:APP},'room-'+code);
+  const [send,get]=room.makeAction('m');
+  get((d,from)=>h.msg(d,from));room.onPeerJoin(p=>h.join(p));room.onPeerLeave(p=>h.leave(p));
+  return {id:Trystero.selfId,send:(d,to)=>send(d,to||null),leave(){room.leave()}};
+}
+
+// ---------- room state ----------
+let isHost=false,hostId=null,roomCode='',players={},phase='home',findTimer=0;
+// players: id -> {name,pet,color,score}
+function newCode(){const L='ABCDEFGHJKMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=L[Math.random()*L.length|0];return s}
+function checkName(){me.name=$('#name').value.trim();if(!me.name){$('#homeMsg').textContent='Type your name first 🙂';$('#name').focus();return false}$('#homeMsg').textContent='';return true}
+
+$('#make').onclick=()=>{if(!checkName())return;beep(520,.1);openRoom(newCode(),true)};
+$('#join').onclick=()=>{if(!checkName())return;const c=$('#code').value.trim().toUpperCase();
+  if(c.length!==4){$('#homeMsg').textContent='The code has 4 letters';return}beep(520,.1);openRoom(c,false)};
+$('#leave').onclick=()=>goHome('');
+$('#start').onclick=()=>{if(isHost)hostStart()};
+$('#again').onclick=()=>{if(isHost){phase='lobby';sendLobby();showLobby()}};
+
+function openRoom(code,host){
+  roomCode=code;isHost=host;hostId=null;players={};
+  net=connect(code,{join:onJoin,leave:onLeave,msg:onMsg});
+  if(host){hostId=net.id;players[net.id]={name:me.name,pet:me.pet,color:COLORS[0],score:0};phase='lobby'}
+  else{phase='finding';clearTimeout(findTimer);findTimer=setTimeout(()=>{if(!hostId)goHome('Could not find room '+code+'. Check the code and the Wi‑Fi.')},15000)}
+  showLobby();
+}
+function goHome(msg){if(net)net.leave();net=null;stopLoop();phase='home';$('#homeMsg').textContent=msg||'';show('home')}
+
+function onJoin(peer){if(isHost)net.send({t:'host'},peer)}
+function onLeave(peer){
+  if(isHost){if(players[peer]){delete players[peer];if(G)delete G.p[peer];sendLobby();showLobby()}}
+  else if(peer===hostId)goHome('The host left the room.');
+}
+function freeColor(){const used=Object.values(players).map(p=>p.color);return COLORS.find(c=>!used.includes(c))}
+function onMsg(m,from){
+  if(isHost){
+    if(m.t==='hi'){
+      if(!players[from]){if(Object.keys(players).length>=MAX){net.send({t:'full'},from);return}
+        players[from]={name:String(m.name).slice(0,10),pet:m.pet,color:freeColor(),score:0};beep(700,.12)}
+      if(G){addToGame(from)}
+      sendLobby();showLobby();
+    } else if(m.t==='in'&&G&&G.p[from]){G.p[from].tx=+m.x;G.p[from].ty=+m.y}
+    return;
+  }
+  // guest: only listen to the host
+  if(m.t==='host'){if(!hostId){hostId=from;clearTimeout(findTimer);net.send({t:'hi',name:me.name,pet:me.pet},from)}return}
+  if(from!==hostId)return;
+  if(m.t==='full')goHome('That room is full (4 players max).');
+  else if(m.t==='lobby'){players=m.players;if(m.phase==='game'&&phase!=='game')startView();else if(m.phase==='lobby'){phase='lobby';showLobby()}}
+  else if(m.t==='start'){players=m.players;startView()}
+  else if(m.t==='s'){snap=m}
+  else if(m.t==='end'){showResults(m.players)}
+}
+function sendLobby(){net.send({t:'lobby',players,phase})}
+
+function showLobby(){
+  if(phase!=='lobby'&&phase!=='finding')return;
+  show('lobby');$('#lcode').textContent=roomCode;
+  const list=Object.entries(players);
+  $('#plist').innerHTML=phase==='finding'?'<div class="small">Looking for the room… 🔎</div>':
+    list.map(([id,p])=>`<div class="pl"><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}${id===hostId?' 👑':''}${id===net.id?' <span class="small">(you)</span>':''}</div>`).join('');
+  $('#start').style.display=isHost?'block':'none';
+  $('#wait').style.display=isHost?'none':'block';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')}
+
+// ---------- STAR GRAB ----------
+// The host runs the game; everyone sends where their finger is, host sends back positions.
+const W=100,H=160,R=6,SPEED=70,LEN=30;
+let G=null,snap=null,loopT=0,raf=0;
+function addToGame(id){const n=Object.keys(G.p).length;G.p[id]={x:20+(n%4)*20,y:H-25,tx:20+(n%4)*20,ty:H-25,s:0}}
+function hostStart(){
+  for(const id in players)players[id].score=0;
+  G={p:{},stars:[],next:0,sid:0,t:-3,last:performance.now()};
+  Object.keys(players).forEach(addToGame);
+  phase='game';net.send({t:'start',players});startView();
+  loopT=setInterval(hostTick,33);
+}
+function stopLoop(){clearInterval(loopT);cancelAnimationFrame(raf);G=null}
+function hostTick(){
+  const now=performance.now(),dt=Math.min(.1,(now-G.last)/1000);G.last=now;G.t+=dt;
+  if(G.t>0){
+    // move players toward their finger
+    for(const id in G.p){const p=G.p[id],dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy),st=SPEED*dt;
+      if(d>st){p.x+=dx/d*st;p.y+=dy/d*st}else{p.x=p.tx;p.y=p.ty}}
+    // bump into each other
+    const ids=Object.keys(G.p);
+    for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){const a=G.p[ids[i]],b=G.p[ids[j]],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;
+      if(d<R*2){const o=(R*2-d)/2,ux=dx/d,uy=dy/d;a.x-=ux*o*1.6;a.y-=uy*o*1.6;b.x+=ux*o*1.6;b.y+=uy*o*1.6}}
+    for(const id in G.p){const p=G.p[id];p.x=Math.max(R,Math.min(W-R,p.x));p.y=Math.max(R+12,Math.min(H-R,p.y))}
+    // stars fall
+    G.next-=dt;if(G.next<=0){G.next=.35+Math.random()*.35;const big=Math.random()<.12;
+      G.stars.push({i:G.sid++,x:8+Math.random()*(W-16),y:-4,v:(big?28:16)+Math.random()*12,b:big?1:0})}
+    G.stars=G.stars.filter(s=>{s.y+=s.v*dt;if(s.y>H+6)return false;
+      for(const id in G.p){const p=G.p[id];if(Math.hypot(p.x-s.x,p.y-s.y)<R+4){p.s+=s.b?3:1;players[id].score=p.s;return false}}return true});
+  }
+  const left=LEN-G.t;
+  snap={t:'s',time:Math.ceil(left),cd:G.t<0?Math.ceil(-G.t):0,
+    p:Object.entries(G.p).map(([id,p])=>[id,+p.x.toFixed(1),+p.y.toFixed(1),p.s]),
+    st:G.stars.map(s=>[s.i,+s.x.toFixed(1),+s.y.toFixed(1),s.b])};
+  G.tick=(G.tick||0)+1;if(G.tick%2===0||left<=0)net.send(snap);
+  if(left<=0){clearInterval(loopT);G=null;phase='results';net.send({t:'end',players});showResults(players)}
+}
+
+// ---------- drawing & touch (everyone) ----------
+const cv=$('#cv'),cx=cv.getContext('2d');let scale=1,offX=0,offY=0,shown={},lastSend=0,myScore=0,lastCd=-1;
+function fit(){const w=innerWidth,h=innerHeight,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';
+  scale=Math.min(w/W,h/H)*dpr;offX=(w*dpr-W*scale)/2;offY=(h*dpr-H*scale)/2}
+addEventListener('resize',fit);
+function startView(){phase='game';snap=null;shown={};myScore=0;lastCd=-1;show('game');fit();cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
+function finger(e){const dpr=devicePixelRatio||1;const x=(e.clientX*dpr-offX)/scale,y=(e.clientY*dpr-offY)/scale;
+  // aim a little above the finger so the animal isn't hidden under it
+  const tx=Math.max(0,Math.min(W,x)),ty=Math.max(0,Math.min(H,y-10));
+  if(isHost){if(G&&G.p[net.id]){G.p[net.id].tx=tx;G.p[net.id].ty=ty}}
+  else{const now=performance.now();if(now-lastSend>45){lastSend=now;net.send({t:'in',x:+tx.toFixed(1),y:+ty.toFixed(1)},hostId)}}}
+cv.addEventListener('pointerdown',e=>{if(!ac)beep(1,.01);finger(e)});
+cv.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')finger(e)});
+function draw(){
+  raf=requestAnimationFrame(draw);if(phase!=='game')return;
+  const c=cx;c.setTransform(1,0,0,1,0,0);c.fillStyle='#1d7f74';c.fillRect(0,0,cv.width,cv.height);
+  c.setTransform(scale,0,0,scale,offX,offY);
+  // island
+  c.fillStyle='#f3d98b';round(c,0,0,W,H,10);c.fill();c.fillStyle='#8fd16a';round(c,4,4,W-8,H-8,8);c.fill();
+  c.fillStyle='#7cc45a';for(let i=0;i<14;i++){c.beginPath();c.arc((i*37)%W,(i*53)%H,6,0,7);c.fill()}
+  if(!snap){c.fillStyle='#fff';c.font='bold 8px sans-serif';c.textAlign='center';c.fillText('Connecting…',W/2,H/2);return}
+  c.textAlign='center';c.textBaseline='middle';
+  // stars
+  for(const s of snap.st){c.font=(s[3]?12:8)+'px sans-serif';c.fillText(s[3]?'🌟':'⭐',s[1],s[2])}
+  // players (smoothed)
+  for(const [id,x,y,sc] of snap.p){const pl=players[id];if(!pl)continue;let o=shown[id];if(!o)o=shown[id]={x,y};
+    o.x+=(x-o.x)*.35;o.y+=(y-o.y)*.35;
+    if(id===net.id){c.fillStyle='#fff';c.beginPath();c.arc(o.x,o.y,R+1.4,0,7);c.fill();if(sc>myScore){beep(sc-myScore>1?1200:880,.12,'triangle');myScore=sc}}
+    c.fillStyle=pl.color;c.beginPath();c.arc(o.x,o.y,R,0,7);c.fill();
+    c.font='8px sans-serif';c.fillText(pl.pet,o.x,o.y+.5);
+    c.font='bold 3.6px sans-serif';c.fillStyle='#17324d';c.fillText(pl.name,o.x,o.y+R+3.5)}
+  // score bar
+  c.fillStyle='#0006';round(c,2,2,W-4,10,4);c.fill();
+  const ps=snap.p;const wEach=(W-24)/Math.max(1,ps.length);c.font='bold 5px sans-serif';
+  ps.forEach(([id,,,sc],i)=>{const pl=players[id];if(!pl)return;c.fillStyle=pl.color;c.fillText(pl.pet+' '+sc,6+wEach*i+wEach/2,7.5)});
+  c.fillStyle='#fff';c.fillText('⏱'+Math.max(0,snap.time),W-9,7.5);
+  // countdown
+  const m=$('#msg');if(snap.cd>0){m.textContent=snap.cd;if(snap.cd!==lastCd){beep(440,.15);lastCd=snap.cd}}
+  else if(snap.time>LEN-1){m.textContent='Go!';if(lastCd!==0){beep(880,.25);lastCd=0}}else m.textContent='';
+}
+function round(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+
+// ---------- results ----------
+function showResults(pl){
+  phase='results';players=pl;cancelAnimationFrame(raf);$('#msg').textContent='';
+  const list=Object.entries(pl).sort((a,b)=>b[1].score-a[1].score),medal=['🥇','🥈','🥉','🎈'];
+  $('#rlist').innerHTML=list.map(([id,p],i)=>`<div class="pl"><span class="place">${medal[i]}</span><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}<span style="margin-left:auto">⭐ ${p.score}</span></div>`).join('');
+  $('#again').style.display=isHost?'block':'none';$('#rwait').style.display=isHost?'none':'block';
+  show('results');beep(660,.15);setTimeout(()=>beep(880,.2),160);
+}
+</script>
+</body>
+</html>
