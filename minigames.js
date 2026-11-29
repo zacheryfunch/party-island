@@ -68,12 +68,12 @@ function meSound(id,f,d,t){if(id===net.id)beep(f,d,t)}
 // =====================================================================
 const BX=50,BY=88;
 MG.bump={name:'💥 Bumper Island',unit:'🏝️',len:40,
-  how:'Every 2 seconds on the island = 1 point. Push someone into the sea for +3! The island gets smaller and smaller…',
+  how:'The island keeps shrinking until it’s gone! Fall in and you’re out. Every 2 seconds on the island = 1 point, push someone into the sea = +3, and the last one standing wins +5!',
   reset(){V.seed=0},
   init(G){G.rad=44},
   add(G,id){const n=Object.keys(G.p).length-1,a=n*Math.PI/2+Math.PI/4;spot(G,id,BX+Math.cos(a)*20,BY+Math.sin(a)*20);Object.assign(G.p[id],{out:0,shield:0,clock:0})},
   input(G,id,x,y){const p=G.p[id];p.tx=x;p.ty=y-10},
-  tick(G,dt){G.rad=44-24*Math.min(1,G.t/G.len);
+  tick(G,dt){G.rad=Math.max(0,44*(1-Math.min(1,G.t/(G.len-2)))); // shrinks all the way to nothing
     for(const id in G.p){const L=lvl(id),p=G.p[id];if(L<0||p.out||!think(p,dt,[.9,.6,.35][L]))continue;
       const others=Object.keys(G.p).filter(o=>o!==id&&!G.p[o].out&&!(G.p[o].shield>0)),fromC=Math.hypot(p.x-BX,p.y-BY);
       if(fromC>G.rad-9){p.tx=BX+rand(-4,4);p.ty=BY+rand(-4,4)}
@@ -83,25 +83,35 @@ MG.bump={name:'💥 Bumper Island',unit:'🏝️',len:40,
       else{const a=rand(0,7),d=rand(0,G.rad*.5);p.tx=BX+Math.cos(a)*d;p.ty=BY+Math.sin(a)*d}}
     steer(G,dt,80,4);bump(G,1.5);
     for(const id in G.p){const p=G.p[id];
-      if(p.out){p.out-=dt;if(p.out<=0){p.out=0;p.x=BX+rand(-5,5);p.y=BY+rand(-5,5);p.vx=p.vy=0;p.shield=1.5;if(lvl(id)>=0){p.tx=p.x;p.ty=p.y}}continue}
+      if(p.out)continue; // fell in = out for this game
       p.shield=Math.max(0,(p.shield||0)-dt);
-      if(Math.hypot(p.x-BX,p.y-BY)>G.rad+2){p.out=2;p.vx=p.vy=0;ev(G,'fall',id,p.x,p.y);
+      if(Math.hypot(p.x-BX,p.y-BY)>G.rad+2){
+        // if everyone left would fall at the same moment, the one nearest the middle hangs on and wins
+        const alive=Object.keys(G.p).filter(o=>!G.p[o].out),falling=alive.filter(o=>Math.hypot(G.p[o].x-BX,G.p[o].y-BY)>G.rad+2);
+        if(alive.length>1&&falling.length===alive.length&&falling.sort((a,b)=>Math.hypot(G.p[a].x-BX,G.p[a].y-BY)-Math.hypot(G.p[b].x-BX,G.p[b].y-BY))[0]===id){p.vx=p.vy=0;p.tx=p.x=BX;p.ty=p.y=BY;continue}
+        p.out=1;p.vx=p.vy=0;ev(G,'fall',id,p.x,p.y);
         const k=p.hitBy&&G.p[p.hitBy];if(k&&G.t-p.hitT<1.5&&!k.out){k.s+=3;ev(G,'ko',p.hitBy,k.x,k.y)}}
       else{p.clock+=dt;if(p.clock>=2){p.clock-=2;p.s++;ev(G,'pt',id,p.x,p.y)}}}},
+  // the game ends when only one player is left: they get +5
+  over(G,dt){const ids=Object.keys(G.p),alive=ids.filter(o=>!G.p[o].out);if(ids.length<2&&alive.length)return false;
+    if(alive.length>1){G.endIn=null;return false}
+    if(G.endIn==null){G.endIn=2;const w=alive[0]&&G.p[alive[0]];if(w){w.s+=5;ev(G,'win',alive[0],w.x,w.y)}}
+    G.endIn-=dt;return G.endIn<=0},
   snap(G){return {r:r1(G.rad),e:G.ev||[],p:Object.entries(G.p).map(([id,p])=>[id,r1(p.x),r1(p.y),p.out>0?1:0,p.shield>0?1:0])}},
   draw(c,s){fresh(s);
     c.fillStyle='#3fa7ff';c.fillRect(0,0,W,H);c.strokeStyle='#ffffff44';c.lineWidth=.8;
     for(let i=0;i<9;i++){const y=18+i*17,o=(performance.now()/400+i)%6;c.beginPath();for(let x=-6;x<W+6;x+=6)c.arc(x+o,y,3,Math.PI,0);c.stroke()}
-    c.fillStyle='#f3d98b';c.beginPath();c.arc(BX,BY,s.r+3,0,7);c.fill();c.fillStyle='#8fd16a';c.beginPath();c.arc(BX,BY,s.r,0,7);c.fill();
-    c.font='8px sans-serif';c.fillText('🌴',BX,BY);
+    if(s.r>0){c.fillStyle='#f3d98b';c.beginPath();c.arc(BX,BY,s.r+3,0,7);c.fill();c.fillStyle='#8fd16a';c.beginPath();c.arc(BX,BY,s.r,0,7);c.fill();
+    if(s.r>6){c.font=Math.min(8,s.r*.6)+'px sans-serif';c.fillText('🌴',BX,BY)}}
     for(const [id,x,y,out,sh] of s.p){const o=smooth(id,x,y);
-      if(out){c.font='9px sans-serif';c.fillText('💦',o.x,o.y);continue}
+      if(out){c.globalAlpha=.5;c.font='7px sans-serif';c.fillText('💦',o.x,o.y);c.globalAlpha=1;continue}
       if(sh){c.strokeStyle='#fff';c.lineWidth=.8;c.setLineDash([1.5,1.5]);c.beginPath();c.arc(o.x,o.y,R+2.5,0,7);c.stroke();c.setLineDash([])}
       pet(c,id,o.x,o.y)}
     events(s,(k,id,x,y)=>{if(k==='fall'){pop('💦',x,y);beep(id===net.id?150:300,.25,'sawtooth')}
       else if(k==='ko'){pop('+3',x,y,'#ffe066');meSound(id,1100,.15,'triangle')}
+      else if(k==='win'){const pl=players[id];pop('👑 '+(pl?pl.name:'')+' +5',x,y-8,'#ffe066');[784,988,1175].forEach((f,i)=>setTimeout(()=>beep(f,.15,'triangle'),i*130))}
       else if(k==='pt'&&id===net.id){pop('+1',x,y,'#6dff7a');beep(880,.06,'triangle')}});
-    drawPops(c);hint(c,s,['Stay on the island for points!','Push the others into the sea 💦']);
+    drawPops(c);hint(c,s,['Stay on the island! It keeps shrinking…','Last one standing wins 👑 +5']);
   }};
 
 // =====================================================================
@@ -296,6 +306,8 @@ MG.fish={name:'🎣 Fishing Frenzy',unit:'🐟',len:40,
 // 🍉 FRUIT SLICE — swipe through flying fruit (+1, 🍍 +3), but not the 💣 (−2)
 // =====================================================================
 const FRUITS=['🍉','🍎','🍊','🍌','🍇','🍓','🍑','🍍','💣']; // 7 = pineapple (+3), 8 = bomb
+const JUICE=['#ff4d6d','#e63946','#ff9f1c','#ffe066','#9b5de5','#ff4d6d','#ffb4a2','#ffd60a'];
+const HALVES=[]; // cut fruit pieces flying apart (every phone draws its own)
 function segDist(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/l));return Math.hypot(px-(x1+t*dx),py-(y1+t*dy))}
 MG.fruit={name:'🍉 Fruit Slice',unit:'🍉',len:35,
   how:'Swipe your finger through the flying fruit: +1, 🍍 +3. Don’t cut the 💣 (−2)!',
@@ -306,7 +318,7 @@ MG.fruit={name:'🍉 Fruit Slice',unit:'🍉',len:35,
     if(l&&G.t-l.t<.2&&Math.hypot(x-l.x,y-l.y)>2)this.cut(G,id,l.x,l.y,x,y)},
   cut(G,id,x1,y1,x2,y2){const p=G.p[id];if(G.t<=0)return;
     G.fr=G.fr.filter(f=>{if(segDist(f.x,f.y,x1,y1,x2,y2)>6.5)return true;
-      if(f.k===8){const lost=Math.min(2,p.s);p.s-=lost;ev(G,'bomb',id,f.x,f.y,lost)}else{const v=f.k===7?3:1;p.s+=v;ev(G,'slice',id,f.x,f.y,v)}return false})},
+      if(f.k===8){const lost=Math.min(2,p.s);p.s-=lost;ev(G,'bomb',id,f.x,f.y,lost)}else{const v=f.k===7?3:1;p.s+=v;ev(G,'slice',id,f.x,f.y,f.k*10+v)}return false})},
   tick(G,dt){const prog=Math.min(1,G.t/G.len);
     G.next-=dt;if(G.next<=0){G.next=rand(.7,1.3)-prog*.35;const n=1+(Math.random()<.45)+(Math.random()<.25*prog);
       for(let i=0;i<n;i++){const x=rand(15,85),r=Math.random(),k=r<.14?8:r<.2?7:Math.random()*7|0;G.fr.push({i:G.fid++,k,x,y:H+6,vx:(50-x)*.35+rand(-8,8),vy:-rand(108,128)})}}
@@ -323,7 +335,16 @@ MG.fruit={name:'🍉 Fruit Slice',unit:'🍉',len:35,
     for(const [i,k,x,y] of s.f){const o=smooth('fr'+i,x,y,.7);c.save();c.translate(o.x,o.y);c.rotate(Math.sin(now/300+i)*.6);c.font=(k===7||k===8?9:8)+'px sans-serif';c.fillText(FRUITS[k],0,0);c.restore()}
     for(const [id,pts] of s.tr){const pl=players[id];if(!pl)continue;c.strokeStyle=pl.color;c.lineWidth=id===net.id?2.4:1.6;c.lineCap='round';c.lineJoin='round';
       c.beginPath();for(let i=0;i<pts.length;i+=2)i?c.lineTo(pts[i],pts[i+1]):c.moveTo(pts[i],pts[i+1]);c.stroke()}
-    events(s,(k,id,x,y,v)=>{const pl=players[id];if(k==='slice'){pop((pl?pl.pet:'')+'+'+v,x,y,v>1?'#ffe066':'#fff');meSound(id,900+v*100,.07,'triangle')}
+    // cut fruit: two halves fly apart and fall, with a splash of juice
+    HALVES.splice(0,HALVES.length,...HALVES.filter(h=>now-h.t<1100));
+    for(const h of HALVES){const a=(now-h.t)/1000,x=h.x+h.vx*a,y=h.y-14*a+35*a*a,fade=Math.max(0,1-a/1.1);
+      if(h.side){c.save();c.globalAlpha=fade;c.translate(x,y);c.rotate(h.spin*a+h.tilt);c.beginPath();c.rect(h.side<0?-7:0,-7,7,14);c.clip();
+        c.font=(h.k===7?9:8)+'px sans-serif';c.fillText(FRUITS[h.k],0,0);c.restore()}
+      else{c.globalAlpha=fade*.9;c.fillStyle=JUICE[h.k];c.beginPath();c.arc(x,y,h.r*(1-a*.5),0,7);c.fill();c.globalAlpha=1}}
+    events(s,(k,id,x,y,v)=>{const pl=players[id];if(k==='slice'){const fk=v/10|0;v=v%10;const t0=performance.now(),tilt=rand(-.6,.6);
+        HALVES.push({side:-1,k:fk,x,y,vx:-16,spin:-2.5,tilt,t:t0},{side:1,k:fk,x,y,vx:16,spin:2.5,tilt,t:t0});
+        for(let j=0;j<6;j++){const a=rand(0,6.28),sp=rand(6,16);HALVES.push({side:0,k:fk,x,y,vx:Math.cos(a)*sp,r:rand(.8,1.6),t:t0-rand(0,150)})}
+        pop((pl?pl.pet:'')+'+'+v,x,y-6,v>1?'#ffe066':'#fff');meSound(id,900+v*100,.07,'triangle')}
       else if(k==='bomb'){pop('💥'+(v?' −'+v:''),x,y,'#ff8a8a');beep(id===net.id?90:200,.35,'sawtooth')}});
     drawPops(c);hint(c,s,['Swipe through the fruit! 🍉','🍍 = 3 points · don’t cut the 💣']);
   }};
