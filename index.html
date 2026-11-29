@@ -37,7 +37,11 @@ canvas{display:block;touch-action:none}
 .place{font-size:34px}
 #dice{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:auto;padding:16px 34px;font-size:28px;display:none}
 #dice:active{transform:translateX(-50%) translateY(4px)}
-#ver{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));z-index:15;border:0;border-radius:10px;padding:4px 8px;font-size:12px;font-weight:700;color:#fff;background:#0004}
+#credits{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));z-index:15;display:flex;align-items:center;gap:3px;border-radius:10px;padding:2px 8px 2px 2px;font-size:11px;color:#fff;background:#0004}
+#ver{border:0;background:none;padding:2px 4px;font-size:12px;font-weight:700;color:#fff}
+#dbgY{color:inherit;text-decoration:none;cursor:inherit;-webkit-touch-callout:none}
+#dbg{position:fixed;left:4px;top:4px;z-index:30;font:10px/1.3 monospace;color:#fff;background:#000a;padding:3px 6px;border-radius:6px;pointer-events:none;display:none;white-space:pre}
+.tog{display:flex;justify-content:space-between;align-items:center;gap:8px}.tog b{font-size:20px}
 .vi{border-bottom:2px dashed #c9e9ee;padding:8px 0}.vi b{font-size:18px}.vi ul{margin:4px 0 0;padding-left:20px}
 #menuBtn{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));z-index:15;border:0;border-radius:14px;width:48px;height:48px;font-size:26px;background:#fffd;box-shadow:0 3px 0 #0003;display:none}
 .ovl{position:fixed;inset:0;z-index:25;background:#0009;display:none;align-items:center;justify-content:center;padding:16px}.ovl.on{display:flex}
@@ -106,8 +110,18 @@ canvas{display:block;touch-action:none}
   <div class="small" id="rwait">The host will take everyone back</div></div>
 </section>
 
-<button id="ver"></button>
+<div id="credits"><button id="ver"></button><span class="cr">· made b<a id="dbgY" href="#debug">y</a> Zachery Funch and Claude</span></div>
 <button id="menuBtn">⚙️</button>
+<div id="dbg"></div>
+<div id="debug" class="ovl"><div class="card" style="max-height:88vh;overflow:auto"><h2 style="color:#17324d;text-shadow:none;margin-top:0">🛠️ Debug</h2>
+  <label>Experiments (this phone)</label><div id="dFlags"></div>
+  <label style="margin-top:12px">Host shortcuts</label>
+  <button class="btn blue" id="dBots" style="font-size:17px;padding:10px">🤖 Fill the room with robots</button>
+  <button class="btn blue" id="dEnd" style="font-size:17px;padding:10px">⏭️ End this mini game now</button>
+  <button class="btn blue" id="dJump" style="font-size:17px;padding:10px">💎 Jump everyone to space 27</button>
+  <button class="btn blue" id="dLocal" style="font-size:17px;padding:10px">🧪 Open one‑computer test mode</button>
+  <div class="small" id="dHint"></div>
+  <button class="btn grey" id="dClose">Close</button></div></div>
 <div id="botEd" class="ovl"><div class="card" style="max-height:88vh;overflow:auto"><h2 style="color:#17324d;text-shadow:none;margin-top:0">🤖 Computer player</h2>
   <label>Name</label><input id="bName" maxlength="10" autocomplete="off">
   <label style="margin-top:12px">Icon</label><div class="pets" id="bIcons"></div>
@@ -129,6 +143,7 @@ canvas{display:block;touch-action:none}
 'use strict';
 // ---------- version log (newest first) ----------
 const VERSIONS=[
+ ['1.6','29 Nov 2026','23:02',['Bead Sort: tapping a tube now lifts ALL the matching beads on top, so you see what you carry','Experiment: 👀 see other players’ boards in Bead Sort (switch it on in debug mode)','Credits next to the version number','Secret 🛠️ debug mode']],
  ['1.5','29 Nov 2026','22:45',['🤖 Robot card: change a computer player’s name, icon and how hard it is (😊 Easy, 🙂 Medium, 😈 Hard)','New mini game: 🏓 Pong — everyone guards a side','New mini game: 🟣 Bead Sort — same puzzle for everyone, colours + symbols','Robots play every game, better when harder']],
  ['1.4','29 Nov 2026','22:30',['⚙️ Menu button (bottom left) in games: how to play, sound on/off, back to lobby / leave room','🤖 Computer players: the host can add or remove them in the lobby','Choose 🗺️ Map mode or 🎮 Mini game mode','Pick which mini games to play (more coming soon)']],
  ['1.3','29 Nov 2026','22:25',['QR code in the lobby: scan it with the phone camera to join','Star counters in Star Grab are now bright green (easier to read)','This version number and log (tap it any time)','Home screen: “Make a room” now sits in the same box as your name and animal']],
@@ -142,13 +157,16 @@ const APP='zacheryfunch-party-island';
 const PETS=['🐸','🐵','🐱','🐶','🐰','🦊','🐼','🐧','🐯','🐨'];
 const COLORS=['#ff5a5f','#3fa7ff','#ffc93c','#7bd148'];
 const MAX=4;
+// debug switches, saved on this phone
+let FLAGS={};try{FLAGS=JSON.parse(localStorage.getItem('pi-flags')||'{}')||{}}catch(e){}
+function saveFlags(){try{localStorage.setItem('pi-flags',JSON.stringify(FLAGS))}catch(e){}}
 // mini games: [id, name, ready?]
 const GAMES=[['stars','⭐ Star Grab',1],['pong','🏓 Pong',1],['beads','🟣 Bead Sort',1],['bump','💥 Bumper Island',0],['tug','🪢 Tug of War',0],['potato','💣 Hot Potato',0],['paint','🎨 Paint the Floor',0],['keepup','🎈 Keep It Up',0]];
 let S={mode:'map',games:['stars','pong','beads']},gi=0,botN=0,soundOn=null;
 const LOCAL=location.search.includes('local'); // test mode: tabs in one browser talk directly
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 function vlog(open){$('#vlog').classList.toggle('on',open)}
-function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));$('#menuBtn').style.display=['game','results','champ'].includes(id)?'block':'none';closeMenus()}
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));$('.cr').style.display=id==='game'?'none':'';$('#menuBtn').style.display=['game','results','champ'].includes(id)?'block':'none';closeMenus()}
 
 soundOn=store.get('pi-sound')!=='off';
 let me={name:store.get('pi-name')||'',pet:store.get('pi-pet')||PETS[0]};
@@ -218,7 +236,7 @@ function onLeave(peer){
   else if(peer===hostId)goHome('The host left the room.');
 }
 function freeColor(){const used=Object.values(players).map(p=>p.color);return COLORS.find(c=>!used.includes(c))}
-function onMsg(m,from){
+function onMsg(m,from){msgCount++;
   if(isHost){
     if(m.t==='hi'){
       if(!players[from]){if(Object.keys(players).length>=MAX){net.send({t:'full'},from);return}
@@ -228,7 +246,7 @@ function onMsg(m,from){
       sendLobby();showLobby();
       if(B&&phase==='board')sendBoard();
     } else if(m.t==='in'&&G&&G.p[from]){MG[G.game].input(G,from,+m.x,+m.y)}
-    else if(m.t==='bp'&&G&&G.game==='beads'){MG.beads.progress(G,from,+m.d,!!m.f)}
+    else if(m.t==='bp'&&G&&G.game==='beads'){MG.beads.progress(G,from,+m.d,!!m.f,m.b)}
     else if(m.t==='roll')hostRoll(from);
     return;
   }
@@ -260,7 +278,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 
 // ---------- MINI GAMES ----------
 // The host runs every game. Phones send their finger (or bead progress); the host sends back what to draw.
-const W=100,H=160,R=6,SPEED=70,FAST=location.search.includes('fast');
+const W=100,H=160,R=6,SPEED=70;
 const LVL=[['😊','Easy'],['🙂','Medium'],['😈','Hard']];
 const UNIT={stars:'⭐',pong:'🏓',beads:'🧪'};
 let G=null,snap=null,loopT=0,raf=0;
@@ -270,7 +288,7 @@ function addToGame(id){if(G&&!G.p[id]){G.p[id]={s:0};MG[G.game].add(G,id)}}
 function hostStart(g){
   if(!MG[g])g='stars';
   for(const id in players)players[id].score=0;
-  G={game:g,p:{},t:-3,len:FAST?8:MG[g].len,last:performance.now(),seed:1+(Math.random()*1e9|0)};
+  G={game:g,p:{},t:-3,len:(FLAGS.fast||location.search.includes('fast'))?8:MG[g].len,last:performance.now(),seed:1+(Math.random()*1e9|0)};
   MG[g].init(G);Object.keys(players).forEach(addToGame);
   phase='game';net.send({t:'start',players,S});startView();
   loopT=setInterval(hostTick,33);
@@ -374,16 +392,17 @@ MG.beads={len:60,
   init(G){G.order=0},
   add(G,id){const p=G.p[id];p.done=0;p.fin=0;p.bonus=0;if(lvl(id)>=0)p.next=this.botTime(lvl(id))},
   botTime(L){return [17,11,6][L]*(.7+Math.random()*.6)},
-  progress(G,id,done,solved){const p=G.p[id];if(!p||p.fin)return;p.done=Math.max(0,Math.min(4,done|0));if(solved)this.finish(G,id);p.s=p.done+p.bonus},
+  progress(G,id,done,solved,b){const p=G.p[id];if(!p)return;if(Array.isArray(b)&&b.length===TUBES)p.b=b.map(t=>(Array.isArray(t)?t:[]).slice(0,CAP).map(x=>x|0));if(p.fin)return;p.done=Math.max(0,Math.min(4,done|0));if(solved)this.finish(G,id);p.s=p.done+p.bonus},
   finish(G,id){const p=G.p[id];p.done=4;p.fin=++G.order;p.bonus=[3,2,1][p.fin-1]||0;p.s=p.done+p.bonus},
   tick(G,dt){for(const id in G.p){const p=G.p[id],L=lvl(id);if(L<0||p.fin)continue;p.next-=dt;
-    if(p.next<=0){p.done++;p.next=this.botTime(L);if(p.done>=4)this.finish(G,id);p.s=p.done+p.bonus}}},
+    if(p.next<=0){p.done++;p.next=this.botTime(L);if(p.done>=4)this.finish(G,id);p.s=p.done+p.bonus;p.b=botBoard(G.seed,p.done)}}},
   over(G,dt){const all=Object.values(G.p);if(!all.length||all.some(p=>!p.fin)){G.endIn=null;return false}
     G.endIn=(G.endIn==null?2:G.endIn)-dt;return G.endIn<=0},
-  snap(G){return {p:Object.entries(G.p).map(([id,p])=>[id,p.done,p.fin])}},
+  snap(G){return {p:Object.entries(G.p).map(([id,p])=>[id,p.done,p.fin,p.b||botBoard(G.seed,p.done)])}},
   draw(c,s){
     if(!BZ||BZ.seed!==s.seed)BZ=makeBeads(s.seed);
     c.fillStyle='#5b3f8c';round(c,0,0,W,H,8);c.fill();
+    if(FLAGS.peek)drawPeek(c,s);else
     // everyone's progress
     s.p.forEach(([id,done,fin],i)=>{const pl=players[id];if(!pl)return;const y=20+i*8;c.fillStyle=id===net.id?'#fff3':'#0002';round(c,8,y-3.5,W-16,7,3);c.fill();
       c.font='4.6px sans-serif';c.textAlign='left';c.fillStyle='#fff';c.fillText(pl.pet+' '+pl.name,11,y+.3);c.textAlign='right';
@@ -392,14 +411,28 @@ MG.beads={len:60,
     BZ.t.forEach((tube,i)=>{const x=TX(i),full=isDone(tube),lift=BZ.sel===i;
       c.fillStyle=full?'#7bd14855':'#ffffff22';c.strokeStyle=full?'#7bd148':lift?'#ffc93c':'#ffffffaa';c.lineWidth=1;
       round(c,x-6.5,ty+20,13,TH,5);c.fill();c.stroke();
-      tube.forEach((b,j)=>{let y=ty+20+TH-7-j*11;if(lift&&j===tube.length-1)y=ty+8;
+      const grp=lift?topRun(tube):0; // all matching beads on top lift together
+      tube.forEach((b,j)=>{let y=ty+20+TH-7-j*11;if(j>=tube.length-grp)y-=15;
         c.fillStyle=BC[b];c.beginPath();c.arc(x,y,5,0,7);c.fill();c.fillStyle='#fff';c.font='bold 5px sans-serif';c.fillText(BSYM[b],x,y+.4)});
       if(full){c.font='6px sans-serif';c.fillText('✅',x,ty+TH+28)}});
     c.font='bold 5px sans-serif';c.fillStyle='#fff';
     c.fillText(BZ.solved?'🎉 All sorted!':s.cd>0?'Get ready…':'Tap a tube, then tap where to put it',W/2,ty+TH+40);
     if(BZ.solved){c.font='4.5px sans-serif';c.fillText('Waiting for the others…',W/2,ty+TH+48)}
   }};
+// 👀 experiment: tiny live copies of the other players' tubes
+function drawPeek(c,s){const others=s.p.filter(q=>q[0]!==net.id&&players[q[0]]),n=others.length;if(!n)return;
+  const pw=29,gap=2.5,x0=W/2-(n*pw+(n-1)*gap)/2;
+  others.forEach(([id,done,fin,b],i)=>{const pl=players[id],px=x0+i*(pw+gap),py=14;
+    c.fillStyle='#0003';round(c,px,py,pw,38,3);c.fill();c.font='3.6px sans-serif';c.fillStyle='#fff';
+    c.fillText(pl.pet+' '+pl.name.slice(0,6),px+pw/2,py+3.5);
+    c.fillText((fin?(['🥇','🥈','🥉'][fin-1]||'🏁')+' ':'')+'✅'+done,px+pw/2,py+34.5);
+    (b||[]).forEach((t,k)=>{const tx=px+3.2+k*4.5;const ok=isDone(t);c.fillStyle=ok?'#7bd14866':'#ffffff22';round(c,tx-1.9,py+7,3.8,23,1.5);c.fill();
+      t.forEach((bd,j)=>{c.fillStyle=BC[bd];c.beginPath();c.arc(tx,py+28-j*5,1.7,0,7);c.fill()})})})}
+// robots don't have real tubes, so draw a believable board for them
+function botBoard(seed,done){const base=makeBeads(seed).t.flat().filter(x=>x>=done),out=[];
+  for(let c=0;c<done;c++)out.push([c,c,c,c]);while(base.length)out.push(base.splice(0,CAP));while(out.length<TUBES)out.push([]);return out}
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function topRun(t){let n=0;while(n<t.length&&t[t.length-1-n]===t[t.length-1])n++;return n}
 function isDone(t){return t.length===CAP&&t.every(b=>b===t[0])}
 function makeBeads(seed){const r=rng(seed);let t;
   do{const all=[];for(let c=0;c<4;c++)for(let k=0;k<CAP;k++)all.push(c);
@@ -416,7 +449,7 @@ function beadTap(x,y){if(!BZ||!snap||snap.cd>0||BZ.solved)return;
     BZ.sel=-1;beep(650+moved*60,.08,'triangle');
     const done=t.filter(isDone).length;if(done>BZ.done)beep(1000,.15,'triangle');BZ.done=done;BZ.solved=done===4;
     if(BZ.solved)[784,988,1175].forEach((f,k)=>setTimeout(()=>beep(f,.15,'triangle'),k*120));
-    if(isHost){if(G&&G.p[net.id])MG.beads.progress(G,net.id,done,BZ.solved)}else net.send({t:'bp',d:done,f:BZ.solved},hostId)}
+    if(isHost){if(G&&G.p[net.id])MG.beads.progress(G,net.id,done,BZ.solved,BZ.t)}else net.send({t:'bp',d:done,f:BZ.solved,b:BZ.t},hostId)}
   else{beep(160,.12,'sawtooth');BZ.sel=t[i].length&&!isDone(t[i])?i:-1}}
 
 // ---------- drawing & touch (everyone) ----------
@@ -581,6 +614,23 @@ $('#howTxt').innerHTML=`
 <h3>🟣 Bead Sort</h3><p>Everyone gets the same puzzle. Tap a tube, then tap another tube to move the top beads there. Beads can only go on the same colour or into an empty tube. Fill each tube with one colour (look at the symbols ● ▲ ■ ★ too). 1 point per full tube, and a bonus for finishing first!</p>
 <h3>🤖 Computer players</h3><p>The host can add robots in the lobby. Tap ✏️ to change a robot's name, icon and how hard it is.</p>
 <h3>⚙️ Menu</h3><p>Turn the sound on or off, read these rules, or go back to the lobby.</p>`;
+
+// ---------- 🛠️ debug mode (hidden link: the "y" in "made by") ----------
+const FLAGINFO=[['peek','👀 See other players’ boards in Bead Sort'],['fast','⏩ Fast mini games (8 seconds)'],['info','📶 Show live info line (top left)']];
+function renderFlags(){$('#dFlags').innerHTML=FLAGINFO.map(([k,n])=>`<button class="opt tog${FLAGS[k]?' sel':''}" data-flag="${k}">${n}<b>${FLAGS[k]?'✅':'⬜'}</b></button>`).join('');
+  const host=isHost&&net;['#dBots','#dEnd','#dJump'].forEach(b=>$(b).disabled=!host);
+  $('#dHint').textContent=host?'':'Host shortcuts work on the phone that made the room.'}
+function openDebug(){renderFlags();$('#debug').classList.add('on');beep(900,.05)}
+$('#dbgY').onclick=e=>{e.preventDefault();openDebug()};
+if(location.hash==='#debug')setTimeout(openDebug,300);
+$('#dFlags').onclick=e=>{const b=e.target.closest('button');if(!b)return;FLAGS[b.dataset.flag]=!FLAGS[b.dataset.flag];saveFlags();renderFlags()};
+$('#dClose').onclick=()=>$('#debug').classList.remove('on');$('#debug').onclick=e=>{if(e.target.id==='debug')$('#debug').classList.remove('on')};
+$('#dBots').onclick=()=>{if(!isHost||phase!=='lobby'){$('#dHint').textContent='Do this in the lobby.';return}while(Object.keys(players).length<MAX)$('#addBot').onclick();$('#debug').classList.remove('on')};
+$('#dEnd').onclick=()=>{if(isHost&&G){G.t=G.len-.05;$('#debug').classList.remove('on')}else $('#dHint').textContent='Start a mini game first.'};
+$('#dJump').onclick=()=>{if(isHost&&B){for(const id in B.pos)B.pos[id]=27;sendBoard();updateBoardUI();$('#debug').classList.remove('on')}else $('#dHint').textContent='Go to the map first.'};
+$('#dLocal').onclick=()=>window.open(location.pathname+'?local','_blank');
+let msgCount=0,msgRate=0;setInterval(()=>{msgRate=msgCount;msgCount=0;const d=$('#dbg');d.style.display=FLAGS.info?'block':'none';
+  if(FLAGS.info)d.textContent=`v${VERSIONS[0][0]} ${LOCAL?'LOCAL':'online'} | ${phase}${roomCode?' | room '+roomCode:''}\n${isHost?'HOST':'guest'} | players ${Object.keys(players).length} | msgs/s ${msgRate}${G?' | game '+G.game:''}`},1000);
 
 // ---------- QR code for joining ----------
 function drawQR(){const cv=$('#qr');if(!window.QR||cv.dataset.code===roomCode)return;cv.dataset.code=roomCode;
