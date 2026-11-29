@@ -39,6 +39,12 @@ canvas{display:block;touch-action:none}
 #dice:active{transform:translateX(-50%) translateY(4px)}
 #ver{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));z-index:15;border:0;border-radius:10px;padding:4px 8px;font-size:12px;font-weight:700;color:#fff;background:#0004}
 .vi{border-bottom:2px dashed #c9e9ee;padding:8px 0}.vi b{font-size:18px}.vi ul{margin:4px 0 0;padding-left:20px}
+#menuBtn{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));z-index:15;border:0;border-radius:14px;width:48px;height:48px;font-size:26px;background:#fffd;box-shadow:0 3px 0 #0003;display:none}
+.ovl{position:fixed;inset:0;z-index:25;background:#0009;display:none;align-items:center;justify-content:center;padding:16px}.ovl.on{display:flex}
+.opt{display:flex;align-items:center;gap:10px;width:100%;font-size:18px;font-weight:700;padding:10px 12px;margin:6px 0;border-radius:14px;border:3px solid #c9e9ee;background:#fff;color:#17324d;text-align:left}
+.opt.sel{border-color:#ff8a3d;background:#fff1e6}.opt:disabled{opacity:.45}
+.x{margin-left:auto;border:0;background:#ffd6d6;color:#c0392b;font-size:18px;font-weight:900;border-radius:10px;padding:4px 10px}
+#howTxt h3{margin:12px 0 4px}#howTxt p{margin:4px 0}
 #note{position:absolute;left:12px;right:12px;bottom:110px;text-align:center;font-size:22px;font-weight:800;color:#fff;text-shadow:0 2px 0 #0008;pointer-events:none}
 </style>
 </head>
@@ -71,7 +77,9 @@ canvas{display:block;touch-action:none}
     <div class="small">Friends on the same Wi‑Fi type this code…</div>
     <canvas id="qr" style="display:block;margin:10px auto 4px;width:180px;height:180px;image-rendering:pixelated"></canvas>
     <div class="small">…or scan this with the phone camera 📷</div></div>
-  <div class="card"><div id="plist"></div></div>
+  <div class="card"><div id="plist"></div>
+    <button class="btn blue" id="addBot" style="font-size:18px;padding:10px">🤖 Add a computer player</button></div>
+  <div class="card" id="setbox"></div>
   <div class="card">
     <button class="btn" id="start">🏝️ Start the party!</button>
     <div class="small" id="wait">Waiting for the host to start…</div>
@@ -99,6 +107,14 @@ canvas{display:block;touch-action:none}
 </section>
 
 <button id="ver"></button>
+<button id="menuBtn">⚙️</button>
+<div id="menu" class="ovl"><div class="card"><h2 style="color:#17324d;text-shadow:none;margin-top:0">⚙️ Menu</h2>
+  <button class="btn blue" id="mHow">📖 How to play</button>
+  <button class="btn blue" id="mSound"></button>
+  <button class="btn" id="mLobby"></button>
+  <button class="btn grey" id="mClose">Close</button></div></div>
+<div id="how" class="ovl"><div class="card" style="max-height:82vh;overflow:auto"><h2 style="color:#17324d;text-shadow:none;margin-top:0">📖 How to play</h2>
+  <div id="howTxt"></div><button class="btn grey" id="hClose">Got it! 👍</button></div></div>
 <div id="vlog" class="scr" style="z-index:20;background:#0009"><div class="card" style="max-height:80vh;overflow:auto">
   <h2 style="color:#17324d;text-shadow:none;margin-top:0">📜 Version log</h2><div id="vlist"></div>
   <button class="btn grey" id="vclose">Close</button></div></div>
@@ -108,6 +124,7 @@ canvas{display:block;touch-action:none}
 'use strict';
 // ---------- version log (newest first) ----------
 const VERSIONS=[
+ ['1.4','29 Nov 2026','22:30',['⚙️ Menu button (bottom left) in games: how to play, sound on/off, back to lobby / leave room','🤖 Computer players: the host can add or remove them in the lobby','Choose 🗺️ Map mode or 🎮 Mini game mode','Pick which mini games to play (more coming soon)']],
  ['1.3','29 Nov 2026','22:25',['QR code in the lobby: scan it with the phone camera to join','Star counters in Star Grab are now bright green (easier to read)','This version number and log (tap it any time)','Home screen: “Make a room” now sits in the same box as your name and animal']],
  ['1.2','29 Nov 2026','22:23',['The island map: 30 spaces up to the 💎 treasure','Everyone rolls the dice at once; 🚀 rocket +3, 🍌 banana −2','Star Grab between rounds: 1st +3 steps, 2nd +2, 3rd +1','Trophy screen for the winner']],
  ['1.1','29 Nov 2026','22:19',['Phones now look for a room for 30 seconds (was 15)','Game put online on GitHub Pages']],
@@ -119,11 +136,15 @@ const APP='zacheryfunch-party-island';
 const PETS=['🐸','🐵','🐱','🐶','🐰','🦊','🐼','🐧','🐯','🐨'];
 const COLORS=['#ff5a5f','#3fa7ff','#ffc93c','#7bd148'];
 const MAX=4;
+// mini games: [id, name, ready?]
+const GAMES=[['stars','⭐ Star Grab',1],['bump','💥 Bumper Island',0],['tug','🪢 Tug of War',0],['potato','💣 Hot Potato',0],['paint','🎨 Paint the Floor',0],['keepup','🎈 Keep It Up',0]];
+let S={mode:'map',games:['stars']},gi=0,botN=0,soundOn=null;
 const LOCAL=location.search.includes('local'); // test mode: tabs in one browser talk directly
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 function vlog(open){$('#vlog').classList.toggle('on',open)}
-function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id))}
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));$('#menuBtn').style.display=['game','results','champ'].includes(id)?'block':'none';closeMenus()}
 
+soundOn=store.get('pi-sound')!=='off';
 let me={name:store.get('pi-name')||'',pet:store.get('pi-pet')||PETS[0]};
 $('#name').value=me.name;
 $('#ver').textContent='v'+VERSIONS[0][0];$('#ver').onclick=()=>{beep(600,.06);vlog(true)};$('#vclose').onclick=()=>vlog(false);$('#vlog').onclick=e=>{if(e.target.id==='vlog')vlog(false)};
@@ -136,7 +157,7 @@ const q=new URLSearchParams(location.search).get('room');if(q){$('#code').value=
 
 // ---------- sound ----------
 let ac=null;
-function beep(f,d,type){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();
+function beep(f,d,type){if(!soundOn)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();
   o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);
   o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 
@@ -208,21 +229,23 @@ function onMsg(m,from){
   if(m.t==='host'){if(!hostId){hostId=from;clearTimeout(findTimer);net.send({t:'hi',name:me.name,pet:me.pet},from)}return}
   if(from!==hostId)return;
   if(m.t==='full')goHome('That room is full (4 players max).');
-  else if(m.t==='lobby'){players=m.players;if(m.phase==='game'&&phase!=='game')startView();else if(m.phase==='lobby'){B=null;phase='lobby';showLobby()}}
-  else if(m.t==='start'){players=m.players;startView()}
+  else if(m.t==='lobby'){players=m.players;if(m.S)S=m.S;if(m.phase==='game'&&phase!=='game')startView();else if(m.phase==='lobby'){B=null;phase='lobby';showLobby()}}
+  else if(m.t==='start'){players=m.players;if(m.S)S=m.S;startView()}
   else if(m.t==='s'){snap=m}
-  else if(m.t==='end'){showResults(m.players)}
+  else if(m.t==='end'){if(m.S)S=m.S;showResults(m.players)}
   else if(m.t==='board'){players=m.players;B=m.b;if(phase!=='board')boardView();updateBoardUI()}
   else if(m.t==='champ'){players=m.players;showChamp(m.id)}
 }
-function sendLobby(){net.send({t:'lobby',players,phase})}
+function sendLobby(){net.send({t:'lobby',players,phase,S})}
 
 function showLobby(){
   if(phase!=='lobby'&&phase!=='finding')return;
   show('lobby');$('#lcode').textContent=roomCode;drawQR();
   const list=Object.entries(players);
   $('#plist').innerHTML=phase==='finding'?'<div class="small">Looking for the room… 🔎</div>':
-    list.map(([id,p])=>`<div class="pl"><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}${id===hostId?' 👑':''}${id===net.id?' <span class="small">(you)</span>':''}</div>`).join('');
+    list.map(([id,p])=>`<div class="pl"><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}${id===hostId?' 👑':''}${id===net.id?' <span class="small">(you)</span>':''}${p.bot&&isHost?`<button class="x" data-bot="${id}">✖</button>`:''}</div>`).join('');
+  $('#addBot').style.display=isHost&&phase==='lobby'&&list.length<MAX?'block':'none';
+  renderSettings();
   $('#start').style.display=isHost?'block':'none';
   $('#wait').style.display=isHost?'none':'block';
 }
@@ -237,15 +260,20 @@ function hostStart(){
   for(const id in players)players[id].score=0;
   G={p:{},stars:[],next:0,sid:0,t:-3,last:performance.now()};
   Object.keys(players).forEach(addToGame);
-  phase='game';net.send({t:'start',players});startView();
+  G.game='stars';phase='game';net.send({t:'start',players,S});startView();
   loopT=setInterval(hostTick,33);
 }
 function stopLoop(){clearInterval(loopT);cancelAnimationFrame(raf);G=null}
 function hostTick(){
   const now=performance.now(),dt=Math.min(.1,(now-G.last)/1000);G.last=now;G.t+=dt;
   if(G.t>0){
+    // computer players pick a star to chase (not always the best one)
+    for(const id in G.p){if(!players[id]||!players[id].bot)continue;const p=G.p[id];p.think=(p.think||0)-dt;
+      if(p.think<=0){p.think=.4+Math.random()*.5;const st=G.stars.filter(s=>s.y>0&&s.y<H-10);
+        if(st.length){st.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));const s=Math.random()<.4?st[Math.random()*st.length|0]:st[0];p.tx=s.x;p.ty=Math.min(H-R,s.y+s.v*.6)}
+        else{p.tx=10+Math.random()*80;p.ty=H-40+Math.random()*30}}}
     // move players toward their finger
-    for(const id in G.p){const p=G.p[id],dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy),st=SPEED*dt;
+    for(const id in G.p){const p=G.p[id],dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy),st=SPEED*dt*(players[id]&&players[id].bot?.6:1);
       if(d>st){p.x+=dx/d*st;p.y+=dy/d*st}else{p.x=p.tx;p.y=p.ty}}
     // bump into each other
     const ids=Object.keys(G.p);
@@ -263,7 +291,7 @@ function hostTick(){
     p:Object.entries(G.p).map(([id,p])=>[id,+p.x.toFixed(1),+p.y.toFixed(1),p.s]),
     st:G.stars.map(s=>[s.i,+s.x.toFixed(1),+s.y.toFixed(1),s.b])};
   G.tick=(G.tick||0)+1;if(G.tick%2===0||left<=0)net.send(snap);
-  if(left<=0){clearInterval(loopT);G=null;phase='results';net.send({t:'end',players});showResults(players)}
+  if(left<=0){clearInterval(loopT);G=null;phase='results';net.send({t:'end',players,S});showResults(players)}
 }
 
 // ---------- drawing & touch (everyone) ----------
@@ -319,11 +347,14 @@ let B=null,bTimer=0,bShown={},hopT=0;
 // B: {pos:{id:n}, rolls:{id:1-6}, stage:'roll'|'move'|'bonus'|'game', round, note}
 function sendBoard(){net.send({t:'board',b:B,players})}
 function hostParty(){
-  for(const id in players)players[id].score=0;
+  for(const id in players)players[id].score=0;gi=0;
+  if(S.mode==='mini'){B=null;hostStart(nextGame());return}
   B={pos:{},rolls:{},stage:'roll',round:1,note:'Everyone roll the dice!'};
   for(const id in players)B.pos[id]=0;
-  phase='board';sendBoard();boardView();updateBoardUI();armAutoRoll();
+  phase='board';sendBoard();boardView();updateBoardUI();armAutoRoll();botsRoll();
 }
+function nextGame(){const list=S.games.filter(g=>GAMES.some(x=>x[0]===g&&x[2]));return list.length?list[gi++%list.length]:'stars'}
+function botsRoll(){for(const id in B.pos)if(players[id]&&players[id].bot)setTimeout(()=>hostRoll(id),900+Math.random()*1600)}
 function armAutoRoll(){clearTimeout(bTimer);bTimer=setTimeout(()=>{if(!B||B.stage!=='roll')return;for(const id in B.pos)if(!B.rolls[id])B.rolls[id]=1+(Math.random()*6|0);sendBoard();updateBoardUI();checkAllRolled()},25000)}
 function hostRoll(id){if(!B||B.stage!=='roll'||B.rolls[id]||B.pos[id]==null)return;
   B.rolls[id]=1+(Math.random()*6|0);B.note=players[id].pet+' rolled '+B.rolls[id]+'!';sendBoard();updateBoardUI();checkAllRolled()}
@@ -337,18 +368,18 @@ function hostSpecials(){if(!B)return;const notes=[];
     else if(k==='banana'){B.pos[id]=Math.max(0,B.pos[id]-2);notes.push(pet+' 🍌 −2')}}
   B.note=notes.join('  ');sendBoard();updateBoardUI();
   bTimer=setTimeout(()=>{if(winnerCheck())return;B.stage='game';B.note='Mini game time! ⭐';sendBoard();updateBoardUI();
-    bTimer=setTimeout(()=>{if(B)hostStart()},2200)},notes.length?2200:900)}
+    bTimer=setTimeout(()=>{if(B)hostStart(nextGame())},2200)},notes.length?2200:900)}
 function winnerCheck(){let best=null;for(const id in B.pos)if(B.pos[id]>=END&&(!best||players[id].score>players[best].score))best=id;
   if(!best)return false;clearTimeout(bTimer);setTimeout(()=>{if(!B)return;net.send({t:'champ',id:best,players});showChamp(best)},1800);return true}
 // After a mini game: medals give bonus steps (1st +3, 2nd +2, 3rd +1, ties share).
 function bonuses(pl){const list=Object.entries(pl).sort((a,b)=>b[1].score-a[1].score),out={};let place=0;
   list.forEach(([id,p],i)=>{if(i&&p.score<list[i-1][1].score)place=i;out[id]=p.score>0?[3,2,1,0][place]||0:0});return out}
 function hostAfterGame(){
-  if(!B){phase='lobby';sendLobby();showLobby();return}
+  if(!B){hostStart(nextGame());return} // mini game mode: next one
   const bo=bonuses(players);B.rolls={};B.stage='bonus';B.round++;
   for(const id in B.pos)B.pos[id]=Math.min(END,B.pos[id]+(bo[id]||0));
   B.note='Bonus steps for the winners!';phase='board';sendBoard();boardView();updateBoardUI();
-  bTimer=setTimeout(()=>{if(winnerCheck())return;B.stage='roll';B.note='Round '+B.round+' — roll the dice!';sendBoard();updateBoardUI();armAutoRoll()},2600)}
+  bTimer=setTimeout(()=>{if(winnerCheck())return;B.stage='roll';B.note='Round '+B.round+' — roll the dice!';sendBoard();updateBoardUI();armAutoRoll();botsRoll()},2600)}
 
 function boardView(){phase='board';$('#msg').textContent='';show('game');fit();cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
 function updateBoardUI(){if(!B)return;const mine=B.pos[net.id]!=null;
@@ -382,6 +413,45 @@ function showChamp(id){phase='champ';clearTimeout(bTimer);cancelAnimationFrame(r
   $('#cbig').textContent=p.pet;$('#cname').textContent=p.name;$('#replay').style.display=isHost?'block':'none';$('#cwait').style.display=isHost?'none':'block';
   show('champ');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle'),i*180))}
 
+// ---------- computer players ----------
+$('#addBot').onclick=()=>{if(!isHost||Object.keys(players).length>=MAX)return;const id='bot'+(++botN);
+  players[id]={name:'Robo '+botN,pet:['🤖','👾','🦾'][(botN-1)%3],color:freeColor(),score:0,bot:1};beep(400,.1,'square');sendLobby();showLobby()};
+$('#plist').onclick=e=>{const id=e.target.dataset&&e.target.dataset.bot;if(id&&isHost){delete players[id];sendLobby();showLobby()}};
+
+// ---------- mode + mini game choice (host picks, others see it) ----------
+function renderSettings(){const box=$('#setbox');if(phase!=='lobby'){box.style.display='none';return}box.style.display='block';const d=isHost?'':' disabled';
+  box.innerHTML='<label>How do you want to play?</label>'+
+    `<button class="opt${S.mode==='map'?' sel':''}" data-mode="map"${d}>🗺️ Map mode<span class="small" style="margin-left:auto">board + games</span></button>`+
+    `<button class="opt${S.mode==='mini'?' sel':''}" data-mode="mini"${d}>🎮 Mini game mode<span class="small" style="margin-left:auto">just games</span></button>`+
+    '<label style="margin-top:12px">Which mini games?</label>'+
+    GAMES.map(([id,n,ok])=>`<button class="opt${S.games.includes(id)?' sel':''}" data-game="${id}"${ok&&isHost?'':' disabled'}>${S.games.includes(id)?'✅':'⬜'} ${n}${ok?'':'<span class="small" style="margin-left:auto">coming soon</span>'}</button>`).join('')}
+$('#setbox').onclick=e=>{const b=e.target.closest('button');if(!b||!isHost)return;
+  if(b.dataset.mode)S.mode=b.dataset.mode;
+  if(b.dataset.game){const g=b.dataset.game,i=S.games.indexOf(g);if(i>=0){if(S.games.length>1)S.games.splice(i,1)}else S.games.push(g)}
+  beep(660,.06);sendLobby();renderSettings()};
+
+// ---------- menu, sound, how to play ----------
+let lobbyTap=0;
+function closeMenus(){$('#menu').classList.remove('on');$('#how').classList.remove('on')}
+function setSoundLabel(){$('#mSound').textContent=soundOn?'🔊 Sound: on':'🔇 Sound: off'}
+$('#menuBtn').onclick=()=>{beep(600,.05);setSoundLabel();lobbyTap=0;$('#mLobby').textContent=isHost?'🏠 Back to lobby':'🚪 Leave room';$('#menu').classList.add('on')};
+$('#mClose').onclick=closeMenus;$('#hClose').onclick=closeMenus;
+$('#menu').onclick=e=>{if(e.target.id==='menu')closeMenus()};$('#how').onclick=e=>{if(e.target.id==='how')closeMenus()};
+$('#mSound').onclick=()=>{soundOn=!soundOn;store.set('pi-sound',soundOn?'on':'off');setSoundLabel();beep(700,.08)};
+$('#mLobby').onclick=()=>{ // tap twice so little fingers don't end the game by accident
+  if(!lobbyTap){lobbyTap=1;$('#mLobby').textContent='Tap again to '+(isHost?'go back to the lobby':'leave');return}
+  closeMenus();if(isHost)hostToLobby();else goHome('')};
+function hostToLobby(){clearInterval(loopT);clearTimeout(bTimer);cancelAnimationFrame(raf);G=null;B=null;$('#msg').textContent='';
+  for(const id in players)players[id].score=0;phase='lobby';sendLobby();showLobby()}
+$('#mHow').onclick=()=>{$('#menu').classList.remove('on');$('#how').classList.add('on')};
+$('#howTxt').innerHTML=`
+<h3>🏝️ The party</h3><p>One person makes a room. Everyone else types the code or scans the QR code. Up to 4 players, and the host can add 🤖 computer players.</p>
+<h3>🗺️ Map mode</h3><p>Tap <b>🎲 Roll!</b> and your animal hops along the path. A 🚀 rocket jumps you forward 3. A 🍌 banana slides you back 2.</p>
+<p>After everyone moves, it's mini game time! 🥇 gets +3 steps, 🥈 +2, 🥉 +1.</p><p>First to reach the 💎 treasure wins!</p>
+<h3>🎮 Mini game mode</h3><p>No map, just the mini games the host picked, one after another.</p>
+<h3>⭐ Star Grab</h3><p>Drag your finger and your animal follows it. Catch the falling stars! ⭐ = 1 point, 🌟 = 3 points. Bump your friends out of the way!</p>
+<h3>⚙️ Menu</h3><p>Turn the sound on or off, read these rules, or go back to the lobby.</p>`;
+
 // ---------- QR code for joining ----------
 function drawQR(){const cv=$('#qr');if(!window.QR||cv.dataset.code===roomCode)return;cv.dataset.code=roomCode;
   try{const url=location.origin+location.pathname+'?room='+roomCode+(LOCAL?'&local':'');
@@ -392,6 +462,7 @@ function showResults(pl){
   phase='results';players=pl;cancelAnimationFrame(raf);$('#msg').textContent='';
   const list=Object.entries(pl).sort((a,b)=>b[1].score-a[1].score),medal=['🥇','🥈','🥉','🎈'],bo=bonuses(pl);
   $('#rlist').innerHTML=list.map(([id,p],i)=>`<div class="pl"><span class="place">${medal[i]}</span><div class="dot" style="background:${p.color}">${p.pet}</div>${esc(p.name)}<span style="margin-left:auto;text-align:right">⭐ ${p.score}${bo[id]?`<br><span class="small" style="opacity:1;color:#2a9d8f">+${bo[id]} steps</span>`:''}</span></div>`).join('');
+  $('#again').textContent=S.mode==='mini'?'▶️ Next mini game':'🗺️ Back to the map';$('#rwait').textContent=S.mode==='mini'?'The host will start the next game':'The host will take everyone back to the map';
   $('#again').style.display=isHost?'block':'none';$('#rwait').style.display=isHost?'none':'block';
   show('results');beep(660,.15);setTimeout(()=>beep(880,.2),160);
 }
