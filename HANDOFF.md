@@ -40,5 +40,7 @@ A party game for phones. Everyone on the **same Wi‑Fi**, each on their own pho
 - **Mini games session:** one file per game in `games/`, on a branch `game/<name>`, then a pull request. Full rules in **GAMES.md** (also in the claude.ai project "party island").
 - v1.8: the games were moved into games/stars.js, games/pong.js, games/beads.js. Games add themselves to `MG` (name, unit, how, len, init/add/input/tick/snap/draw, optional reset/tap/msg/over).
 
+- v1.9 (29 Nov, ~23:55): merged branch game/eight-games (minigames.js: bump, potato, paint, lava, hill, fish, fruit, memory). Tested each with 2 phones + Easy and Hard robots, no errors. Note for the mini games session: Paint the Floor tells players apart by colour only, so it needs symbols or patterns (colour-blind rule).
+
 ## Zach's way of working
 Plain, warm language. Explain → do → show what changed → let him test. Ask before new folders. Mark recommendations "(Recommended)". End by saying "Verified by me" or "test this".
