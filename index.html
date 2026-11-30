@@ -145,6 +145,8 @@ canvas{display:block;touch-action:none}
 'use strict';
 // ---------- version log (newest first) ----------
 const VERSIONS=[
+ ['1.10','30 Nov 2026','00:23',['🍉 Fruit Slice: cut fruit now splits into two halves that fly apart, with a splash of juice','💥 Bumper Island: the island keeps shrinking until it’s gone. Fall in and you’re out. Last one standing wins +5 and the game ends']],
+ ['1.9','29 Nov 2026','23:54',['8 new mini games (made by the mini games session): 💥 Bumper Island, 💣 Hot Potato, 🎨 Paint the Floor, 🌋 Lava Hop, 👑 King of the Hill, 🎣 Fishing Frenzy, 🍉 Fruit Slice, 🧠 Memory Match','11 mini games in total, all with robots and all in How to play']],
  ['1.8','29 Nov 2026','23:29',['Behind the scenes: each mini game now lives in its own file, so two Claude sessions can build games at the same time without clashing','Nothing changes when you play']],
  ['1.7','29 Nov 2026','23:09',['Debug mode: “Keep debug mode on” switch','While it’s on, a 🛠️ button in the top right corner opens the debug menu on every screen']],
  ['1.6','29 Nov 2026','23:02',['Bead Sort: tapping a tube now lifts ALL the matching beads on top, so you see what you carry','Experiment: 👀 see other players’ boards in Bead Sort (switch it on in debug mode)','Credits next to the version number','Secret 🛠️ debug mode']],
@@ -509,6 +511,7 @@ function showResults(pl,g){
 <script src="games/stars.js"></script>
 <script src="games/pong.js"></script>
 <script src="games/beads.js"></script>
+<script src="minigames.js"></script>
 <script src="games/microrush.js"></script>
 </body>
 </html>
