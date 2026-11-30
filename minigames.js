@@ -158,7 +158,7 @@ MG.potato={name:'💣 Hot Potato',unit:'🎉',len:45,
 // =====================================================================
 // 🎨 PAINT THE FLOOR — paint squares your colour; most squares wins
 // =====================================================================
-const PC=10,PR=14,PS=10,PY=16;
+const PC=10,PR=14,PS=10,PY=16,PSYM=['●','▲','■','★','◆','♥'];
 const cellAt=(x,y)=>Math.max(0,Math.min(PR-1,Math.floor((y-PY)/PS)))*PC+Math.max(0,Math.min(PC-1,Math.floor(x/PS)));
 MG.paint={name:'🎨 Paint the Floor',unit:'🟩',len:35,
   how:'Run around and paint the floor your colour. Paint over the others! Most squares wins.',
@@ -178,8 +178,10 @@ MG.paint={name:'🎨 Paint the Floor',unit:'🟩',len:35,
   draw(c,s){fresh(s);
     c.fillStyle='#5c4033';c.fillRect(0,0,W,H);const col={};for(const q of s.p){const pl=players[q[0]];if(pl)col[q[3]]=pl.color}
     for(let i=0;i<PC*PR;i++){const v=s.gr[i],x=(i%PC)*PS,y=PY+Math.floor(i/PC)*PS;
-      c.fillStyle=v==='.'?'#fff7e0':(col[v]||'#bbb');round(c,x+.5,y+.5,PS-1,PS-1,1.5);c.fill()}
-    for(const [id,x,y] of s.p){const o=smooth(id,x,y);pet(c,id,o.x,o.y,{light:false})}
+      c.fillStyle=v==='.'?'#fff7e0':(col[v]||'#bbb');round(c,x+.5,y+.5,PS-1,PS-1,1.5);c.fill();
+      if(v!=='.'){c.fillStyle='#0000004d';c.font='bold 5px sans-serif';c.fillText(PSYM[v%PSYM.length],x+PS/2,y+PS/2+.4)}}   // a symbol too, for colour-blind players
+    for(const [id,x,y,slot] of s.p){const o=smooth(id,x,y);pet(c,id,o.x,o.y,{light:false});
+      c.fillStyle='#fff';c.beginPath();c.arc(o.x+R*.8,o.y-R*.8,2.4,0,7);c.fill();c.fillStyle='#17324d';c.font='bold 3.4px sans-serif';c.fillText(PSYM[slot%PSYM.length],o.x+R*.8,o.y-R*.8+.3)}
     hint(c,s,['Run around and paint','the floor your colour! 🎨']);
   }};
 
